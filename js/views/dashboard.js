@@ -55,6 +55,18 @@
       </div>
 
       <div class="card">
+        <h3>🏦 Trésorerie</h3>
+        <div class="moyenne-box">
+          <div class="m-item"><div class="v" style="font-size:16px">${U.fcfa(U.receiptsTotal())}</div><div class="l">Recettes totales (scolarité)</div></div>
+          <div class="m-item"><div class="v" style="font-size:16px;color:var(--danger)">${U.fcfa(U.salariesTotal())}</div><div class="l">Salaires versés</div></div>
+          <div class="m-item"><div class="v" style="font-size:16px;color:${U.treasuryBalance() >= 0 ? 'var(--ok)' : 'var(--danger)'}">${U.fcfa(U.treasuryBalance())}</div><div class="l">Solde disponible</div></div>
+        </div>
+        <p style="font-size:12.5px;color:var(--muted)">
+          Le solde est calculé automatiquement : chaque salaire payé dans « Salaires » est déduit des recettes.
+        </p>
+      </div>
+
+      <div class="card">
         <h3>Derniers paiements</h3>
         ${lastPayments.length ? `
           <div class="table-wrap" style="box-shadow:none"><table>

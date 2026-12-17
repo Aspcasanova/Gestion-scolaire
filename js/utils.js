@@ -160,6 +160,33 @@
     return periods[Number(term) - 1] || { start: '', end: '' };
   }
 
+  /* ---------- Trésorerie ---------- */
+  function receiptsTotal(month) {
+    return DB.load().payments
+      .filter((p) => !month || U.monthKey(p.date) === month)
+      .reduce((a, p) => a + (Number(p.amount) || 0), 0);
+  }
+
+  function salariesTotal(month) {
+    return DB.load().salaries
+      .filter((s) => !month || s.month === month)
+      .reduce((a, s) => a + (Number(s.amount) || 0), 0);
+  }
+
+  function treasuryBalance(month) {
+    return receiptsTotal(month) - salariesTotal(month);
+  }
+
+  function staffById(id) { return DB.load().staff.find((p) => p.id === id) || null; }
+
+  function allStaff() {
+    const db = DB.load();
+    return [
+      ...db.teachers.map((t) => ({ type: 'enseignant', id: t.id, name: `${t.lastName || ''} ${t.firstName || ''}`.trim(), position: t.specialty || 'Enseignant', salary: Number(t.salary) || 0 })),
+      ...db.staff.map((p) => ({ type: 'personnel', id: p.id, name: `${p.lastName || ''} ${p.firstName || ''}`.trim(), position: p.position || 'Personnel', salary: Number(p.salary) || 0 }))
+    ];
+  }
+
   /* ---------- DOM helpers ---------- */
   function el(html) {
     const t = document.createElement('template');
@@ -214,6 +241,7 @@
     fieldHTML, selectOptions, classById, studentById, subjectById, teacherById,
     studentName, studentsOfClass, subjectAverage, termReport, mention, classRanking,
     expectedForStudent, paidForStudent, monthKey, barcode39, attendanceInPeriod,
-    conductFor, termPeriod, NOTE_TYPES
+    conductFor, termPeriod, receiptsTotal, salariesTotal, treasuryBalance,
+    staffById, allStaff, NOTE_TYPES
   };
 })();

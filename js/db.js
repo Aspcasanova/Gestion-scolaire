@@ -32,9 +32,10 @@
     conduct: [],
     attendance: [],
     payments: [],
+    salaries: [],
     timetable: [],
     staff: [],
-    counters: { student: 0, receipt: 0 }
+    counters: { student: 0, receipt: 0, salary: 0 }
   });
 
   let cache = null;
@@ -88,6 +89,13 @@
     return 'R' + d.counters.receipt.toString().padStart(5, '0');
   }
 
+  function nextSalaryReceiptNo() {
+    const d = load();
+    d.counters.salary += 1;
+    save();
+    return 'S' + d.counters.salary.toString().padStart(5, '0');
+  }
+
   /* ---------- Session ---------- */
   function getSession() {
     try { return JSON.parse(localStorage.getItem(SESSION_KEY)); } catch (e) { return null; }
@@ -119,6 +127,23 @@
       { firstName: 'Sekou', lastName: 'Doumbia', position: 'Gardien', phone: '+223 70 77 88 99', salary: 60000 }
     ];
     staff.forEach((p, i) => { p.id = 'p' + (i + 1); d.staff.push(p); });
+
+    const thisMonth = new Date().toISOString().slice(0, 7);
+    d.salaries.push({
+      id: 'sal1',
+      receiptNo: 'S00001',
+      personType: 'enseignant',
+      personId: 't1',
+      personName: 'Traoré Amadou',
+      position: 'Mathématiques',
+      month: thisMonth,
+      amount: 150000,
+      date: new Date().toISOString().slice(0, 10),
+      method: 'espèces',
+      note: '',
+      paidBy: 'admin',
+      paidByName: 'Directeur'
+    });
 
     const classes = [
       { name: '6e A', level: 'Collège', fee: 45000, mainTeacherId: 't1' },
@@ -253,5 +278,5 @@
     return d;
   }
 
-  window.DB = { load, save, replace, reset, uid, nextStudentMatricule, nextReceiptNo, getSession, setSession };
+  window.DB = { load, save, replace, reset, uid, nextStudentMatricule, nextReceiptNo, nextSalaryReceiptNo, getSession, setSession };
 })();
