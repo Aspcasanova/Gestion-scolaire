@@ -11,6 +11,7 @@
     'presences': { title: 'Présences', ico: '✅', render: () => Views.attendance, roles: ['admin', 'enseignant'] },
     'paiements': { title: 'Paiements', ico: '💰', render: () => Views.payments, roles: ['admin'] },
     'emploi': { title: 'Emploi du temps', ico: '🕐', render: () => Views.timetable, roles: ['admin', 'enseignant'] },
+    'cartes': { title: 'Cartes scolaires', ico: '🪪', render: () => Views.idcards, roles: ['admin', 'enseignant'] },
     'parametres': { title: 'Paramètres', ico: '⚙️', render: () => Views.settings, roles: ['admin'] }
   };
 
