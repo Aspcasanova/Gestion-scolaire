@@ -1,4 +1,4 @@
-const CACHE_NAME = "kalanko-v20";
+const CACHE_NAME = "kalanko-v21";
 const ASSETS = [
   './',
   './index.html',
@@ -6,6 +6,7 @@ const ASSETS = [
   './css/styles.css',
   './js/db.js',
   './js/utils.js',
+  './js/exporter.js',
   './js/charts.js',
   './js/app.js',
   './js/main.js',
@@ -22,6 +23,8 @@ const ASSETS = [
   './js/views/idcards.js',
   './js/views/settings.js',
   './js/views/etablissements.js',
+  './js/views/journal.js',
+  './js/views/admin.js',
   './icons/icon.svg',
   './icons/icon-192.png',
   './icons/icon-512.png'

@@ -117,6 +117,7 @@
         <div class="page-head">
           <h2>Mes établissements</h2>
           <div class="actions">
+            <a class="btn secondary" href="#/admin" title="Portail Super Admin (connexion Google)">🛡️ Super Admin</a>
             <button class="btn secondary" id="btn-access">👤 Créer un accès</button>
             <button class="btn gold" id="btn-school">🏫 Créer une école</button>
           </div>
@@ -156,6 +157,8 @@
             <div class="form-actions">
               <button class="btn small" data-open="${s.id}">📂 Ouvrir cet établissement</button>
               <button class="btn small secondary" data-access="${s.id}">👤 Ajouter un accès</button>
+              <button class="btn small secondary" data-folder="${s.id}" title="Créer le dossier structuré de l'école sur cette machine">📁 Dossier</button>
+              <button class="btn small secondary" data-sync="${s.id}" title="Mettre à jour les fichiers du dossier">🔄 Sync</button>
               <button class="btn small ${s.status === 'active' ? 'danger' : 'gold'}" data-toggle="${s.id}">
                 ${s.status === 'active' ? '⏸️ Suspendre' : '▶️ Réactiver'}
               </button>
@@ -180,6 +183,23 @@
       });
       view.querySelectorAll('[data-access]').forEach((b) => {
         b.onclick = () => createAccessForm(render);
+      });
+      view.querySelectorAll('[data-folder]').forEach((b) => {
+        b.onclick = () => {
+          U.SchoolFolder.open(b.dataset.folder).then((r) => {
+            if (r && r.fallback) return;
+            U.toast(`Dossier « ${r.name} » créé — ${r.files} fichiers écrits`, 'success');
+            U.audit('Modification', `Dossier structuré créé pour « ${App.schoolName(b.dataset.folder)} »`);
+          }).catch((e) => { if (e && e.name !== 'AbortError') U.toast('Dossier : ' + e.message, 'error'); });
+        };
+      });
+      view.querySelectorAll('[data-sync]').forEach((b) => {
+        b.onclick = () => {
+          U.SchoolFolder.resync(b.dataset.sync).then((r) => {
+            if (r && r.fallback) return;
+            U.toast(`Dossier « ${r.name} » synchronisé (${r.files} fichiers)`, 'success');
+          }).catch((e) => { if (e && e.name !== 'AbortError') U.toast('Synchronisation : ' + e.message, 'error'); });
+        };
       });
       view.querySelectorAll('[data-toggle]').forEach((b) => {
         b.onclick = () => {
@@ -224,4 +244,6 @@
 
     render();
   };
+  /* Réutilisé par le Portail Super Admin (#/admin) */
+  Views.etablissements._internal = { schoolStats, createSchoolForm, createAccessForm };
 })();

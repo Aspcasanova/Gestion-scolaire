@@ -24,7 +24,8 @@
     'cartes': { title: 'Cartes scolaires', ico: '🪪', render: () => Views.idcards, roles: [...DIRECTION, 'surveillant'] },
     'parametres': { title: 'Paramètres', ico: '⚙️', render: () => Views.settings, roles: DIRECTION },
     'journal': { title: 'Historique', ico: '📜', render: () => Views.journal, roles: DIRECTION },
-    'etablissements': { title: 'Mes établissements', ico: '🌐', render: () => Views.etablissements, roles: ['promoteur'] }
+    'etablissements': { title: 'Mes établissements', ico: '🌐', render: () => Views.etablissements, roles: ['promoteur'] },
+    'admin': { title: 'Super Admin', ico: '🛡️', render: () => Views.admin, roles: ALL, hidden: true }
   };
 
   const MOBILE_NAV = ['dashboard', 'eleves', 'notes', 'presences', 'paiements'];
@@ -69,6 +70,7 @@
             Démo : <b>promoteur / promoteur123</b> · <b>directeur / directeur123</b><br>
             comptable / compta123 · enseignant / prof123 · surveillant / surv123
           </p>
+          <p style="text-align:center;margin:6px 0 0"><a href="#/admin" style="font-size:12px;color:var(--muted)">🛡️ Portail Super Admin</a></p>
         </div>
       </div>`;
     wrap.querySelector('#login-form').addEventListener('submit', (e) => {
@@ -196,7 +198,7 @@
     }
 
     const navItems = Object.entries(ROUTES)
-      .filter(([, r]) => r.roles.includes(user.role))
+      .filter(([, r]) => r.roles.includes(user.role) && !r.hidden)
       .map(([key, r]) =>
         `<button class="nav-item" data-route="${key}"><span class="ico">${r.ico}</span>${r.title}</button>`
       ).join('');
@@ -256,7 +258,16 @@
     const params = rest.join('/') || null;
     const r = ROUTES[key];
     const view = document.getElementById('view');
-    if (!currentUser()) { renderLogin(); return; }
+    if (!currentUser()) {
+      if (key === 'admin' && window.Views && Views.admin) {
+        document.getElementById('app').innerHTML = '<main class="main" id="view" style="max-width:1100px;margin:0 auto"></main>';
+        Views.admin(document.getElementById('view'));
+        document.title = 'Super Admin — Kalanko Écoles';
+        return;
+      }
+      renderLogin();
+      return;
+    }
     if (!r || !r.roles.includes(currentUser().role)) {
       view.innerHTML = `<div class="card empty"><div class="ico">🚧</div><p>Page introuvable ou accès non autorisé pour votre rôle.</p></div>`;
       setActiveNav(null);
@@ -280,7 +291,7 @@
   function refresh() { navigate(location.hash.replace(/^#\/?/, '')); }
 
   window.addEventListener('hashchange', () => {
-    if (currentUser()) navigate(location.hash.replace(/^#\/?/, ''));
+    if (currentUser() || location.hash.replace(/^#\/?/, '') === 'admin') navigate(location.hash.replace(/^#\/?/, ''));
   });
 
   /* ---------- Bannière d'installation PWA ---------- */

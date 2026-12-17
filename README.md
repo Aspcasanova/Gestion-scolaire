@@ -13,3 +13,38 @@ Le dépôt est un site statique prêt à l'emploi (aucun build). Le fichier `_he
 6. Le HTTPS est généré automatiquement ; chaque `git push` sur `main` redéploie le site.
 
 
+## Portail Super Admin — kalanko.com/#/admin
+
+Page dédiée à la création et la supervision des établissements du groupe, protégée par **connexion Google** (le compte Google est la seule clé du portail ; les autres comptes se connectent toujours avec leur identifiant habituel).
+
+### Configuration (une seule fois, ~5 minutes, gratuit)
+
+1. Ouvrez `https://kalanko.com/#/admin` (lien aussi disponible sur l'écran de connexion).
+2. Suivez les instructions affichées : sur [console.cloud.google.com → Identifiants](https://console.cloud.google.com/apis/credentials), créez un **ID client OAuth** de type *Application Web* avec origine autorisée `https://kalanko.com`.
+3. Collez l'ID client et votre email Google dans l'écran de configuration : le premier compte Google connecté devient le **compte propriétaire**.
+4. Depuis le portail, ajoutez d'autres emails Google autorisés si besoin (associé-gérant…).
+
+Le portail permet de : créer une école, voir les statistiques consolidées du groupe, créer le premier accès du directeur (invitation WhatsApp), créer et synchroniser le **dossier structuré** de chaque école.
+
+> Note : la vérification du compte Google est faite côté navigateur (site statique sans serveur). Pour une vérification serveur et une synchronisation multi-appareils des données, une étape suivante avec Cloudflare Workers + D1 sera nécessaire.
+
+### Dossier structuré de l'école (Chrome / Edge sur ordinateur)
+
+Boutons **📁 Dossier** et **🔄 Sync** (portail promoteur et Super Admin) : l'application crée un dossier au nom de l'école avec l'arborescence :
+
+```
+Nom de l'école/
+├── lisez-moi.txt
+├── informations.json
+├── 01_Eleves/eleves.csv
+├── 02_Personnel/enseignants.csv, personnel.csv
+├── 03_Finances/paiements.csv, salaires.csv, depenses.csv, tresorerie.json
+├── 04_Notes_Bulletins/notes.csv
+├── 05_Documents/
+├── 06_Sauvegardes/sauvegarde-AAAA-MM-JJ.json
+└── 07_Historique/journal.json
+```
+
+- **🔄 Sync** met à jour tous les fichiers et ajoute la sauvegarde complète datée du jour (les anciennes sauvegardes sont conservées). L'application n'écrit que dans le dossier choisi ; elle ne supprime jamais un fichier.
+- Sur un navigateur sans accès aux dossiers (Firefox, Safari, mobile), un repli exporte les mêmes fichiers en téléchargements.
+- **Limite honnête** : un site web ne peut pas verrouiller des fichiers au niveau du système d'exploitation — une personne ayant accès à la machine pourrait modifier un fichier. La protection fiable reste la sauvegarde datée (restaurable dans *Paramètres > Sauvegarde*) et le journal d'audit (`07_Historique`), qui révèle toute divergence. Un `lisez-moi.txt` dans le dossier le rappelle.
