@@ -25,7 +25,8 @@
     'parametres': { title: 'Paramètres', ico: '⚙️', render: () => Views.settings, roles: DIRECTION },
     'journal': { title: 'Historique', ico: '📜', render: () => Views.journal, roles: DIRECTION },
     'etablissements': { title: 'Mes établissements', ico: '🌐', render: () => Views.etablissements, roles: ['promoteur'] },
-    'admin': { title: 'Super Admin', ico: '🛡️', render: () => Views.admin, roles: ALL, hidden: true }
+    'admin': { title: 'Super Admin', ico: '🛡️', render: () => Views.admin, roles: ALL, hidden: true },
+    'super': { title: 'Console Super', ico: '🛰️', render: () => Views.super, roles: ALL, hidden: true }
   };
 
   const MOBILE_NAV = ['dashboard', 'eleves', 'notes', 'presences', 'paiements'];
@@ -92,7 +93,7 @@
               comptable / compta123 · enseignant / prof123 · surveillant / surv123
             </p>
           `}
-          <p style="text-align:center;margin:6px 0 0"><a href="#/admin" style="font-size:12px;color:var(--muted)">🛡️ Portail Super Admin</a></p>
+          <p style="text-align:center;margin:6px 0 0"><a href="#/admin" style="font-size:12px;color:var(--muted)">🛡️ Portail Super Admin</a> · <a href="#/super" style="font-size:12px;color:var(--muted)">🛰️ Console Super</a></p>
         </div>
       </div>`;
     wrap.querySelector('#login-form').addEventListener('submit', (e) => {
@@ -330,10 +331,10 @@
     const r = ROUTES[key];
     const view = document.getElementById('view');
     if (!currentUser()) {
-      if (key === 'admin' && window.Views && Views.admin) {
-        document.getElementById('app').innerHTML = '<main class="main" id="view" style="max-width:1100px;margin:0 auto"></main>';
-        Views.admin(document.getElementById('view'));
-        document.title = 'Super Admin — Kalanko Écoles';
+      if ((key === 'admin' || key === 'super') && window.Views && Views[key]) {
+        document.getElementById('app').innerHTML = '<main class="main" id="view" style="max-width:1200px;margin:0 auto"></main>';
+        Views[key](document.getElementById('view'));
+        document.title = (key === 'admin' ? 'Super Admin' : 'Console Super-utilisateur') + ' — Kalanko Écoles';
         return;
       }
       renderLogin();
@@ -362,7 +363,8 @@
   function refresh() { navigate(location.hash.replace(/^#\/?/, '')); }
 
   window.addEventListener('hashchange', () => {
-    if (currentUser() || location.hash.replace(/^#\/?/, '') === 'admin') navigate(location.hash.replace(/^#\/?/, ''));
+    const k = location.hash.replace(/^#\/?/, '');
+    if (currentUser() || k === 'admin' || k === 'super') navigate(k);
   });
 
   /* ---------- Bannière d'installation PWA ---------- */

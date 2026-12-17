@@ -76,3 +76,25 @@ Une fois la connexion Google configurée (Portail Super Admin, voir plus haut), 
 - Le badge **G** dans la liste des utilisateurs signale les comptes à connexion Google.
 - Un même email Google ne peut être rattaché qu'à un seul compte.
 - À savoir : le site étant statique (sans serveur), Google prouve l'identité, mais les droits d'accès sont enregistrés dans l'application. La protection serveur réelle viendra avec la migration vers D1 comme base principale.
+
+## 🛰️ Console Super-utilisateur — kalanko.com/#/super
+
+Vous êtes le **super-utilisateur** (propriétaire de la plateforme) : chaque école a son promoteur. La console vous donne une vue centralisée et des interventions à distance, via la base D1.
+
+### Ce que vous voyez (rafraîchi toutes les 30 s)
+Chaque application installée se déclare automatiquement et bat un **heartbeat toutes les 60 s** (quand elle est en ligne) : école, promoteur, contact, effectifs (élèves, personnel, classes), **version de l'application**, dernier contact, statut **En ligne / Hors ligne**, présence d'une sauvegarde cloud ☁️.
+
+### Interventions à distance (par école ou sur tout le groupe)
+- **📢 Message** : bannière verte affichée sur l'application (avis, maintenance programmée…).
+- **🛠️ Mode maintenance** : bannière rouge « Application en maintenance » (les données locales ne sont jamais touchées).
+- **⬆️ Forcer la mise à jour** : l'application purge son cache PWA et se recharge avec la dernière version déployée. La console signale les écoles qui tournent avec une ancienne version (badge orange).
+- **🗑️ Retirer** du registre.
+
+> **Mises à jour de l'application** : elles sont déjà automatiques — chaque `git push` sur `main` redéploie kalanko.com, et chaque installation reçoit la nouvelle version à sa prochaine ouverture (service worker). « Forcer la mise à jour » sert à imposer le rechargement immédiat sans attendre.
+
+### Configuration (une fois, ~5 min)
+1. La liaison D1 nommée **`DB`** doit exister (voir ☁️ Sauvegarde Cloud, étapes 1-2).
+2. **Workers & Pages → votre projet → Settings → Environment variables → Add** : nom **`ADMIN_KEY`**, valeur = votre clé secrète (ex. une longue phrase unique). Production et Preview. → redéploiement auto.
+3. Ouvrez `https://kalanko.com/#/super` (lien « 🛰️ Console Super » sur l'écran de connexion), collez la clé : elle reste dans l'onglet uniquement.
+
+> À savoir : « temps réel » = heartbeat toutes les 60 s et console rafraîchie toutes les 30 s (pas de flux instantané) ; une école hors ligne n'apparaît comme active qu'à sa reconnexion. Le registre conserve aussi la clé de sauvegarde cloud de chaque école, ce qui vous permettra de l'aider à distance (restauration) si elle vous la confie.
