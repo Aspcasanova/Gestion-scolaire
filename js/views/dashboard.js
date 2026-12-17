@@ -37,6 +37,7 @@
       <div class="grid-stats">
         <div class="stat"><div class="ico green">🧑‍🎓</div><div><div class="val">${activeStudents.length}</div><div class="lbl">Élèves inscrits</div></div></div>
         <div class="stat"><div class="ico blue">👨‍🏫</div><div><div class="val">${d.teachers.length}</div><div class="lbl">Enseignants</div></div></div>
+        <div class="stat"><div class="ico blue">🧑‍💼</div><div><div class="val">${(d.staff || []).length}</div><div class="lbl">Personnel</div></div></div>
         <div class="stat"><div class="ico gold">🏫</div><div><div class="val">${d.classes.length}</div><div class="lbl">Classes</div></div></div>
         <div class="stat"><div class="ico green">💰</div><div><div class="val" style="font-size:15px">${U.fcfa(monthRevenue)}</div><div class="lbl">Recettes du mois</div></div></div>
         <div class="stat"><div class="ico red">⚠️</div><div><div class="val" style="font-size:15px">${U.fcfa(unpaid)}</div><div class="lbl">Scolarité impayée</div></div></div>

@@ -28,6 +28,20 @@
         </div>
 
         <div class="card">
+          <h3>📅 Périodes des trimestres (pour les absences du bulletin)</h3>
+          <form id="form-periods">
+            <div class="form-grid">
+              ${db.settings.terms.map((t, i) => {
+                const p = (db.settings.termPeriods || [])[i] || { start: '', end: '' };
+                return `${U.fieldHTML(U.esc(t) + ' — début', `<input name="p${i}start" type="date" value="${U.esc(p.start)}">`)}
+                        ${U.fieldHTML(U.esc(t) + ' — fin', `<input name="p${i}end" type="date" value="${U.esc(p.end)}">`)}`;
+              }).join('')}
+            </div>
+            <div class="form-actions"><button class="btn" type="submit">💾 Enregistrer les périodes</button></div>
+          </form>
+        </div>
+
+        <div class="card">
           <h3>👤 Utilisateurs (${db.users.length})</h3>
           <div class="table-wrap" style="box-shadow:none"><table>
             <thead><tr><th>Nom</th><th>Identifiant</th><th>Rôle</th><th></th></tr></thead>
@@ -75,6 +89,17 @@
         U.toast('Paramètres enregistrés', 'success');
         App.renderApp();
         App.navigate('parametres');
+      });
+
+      view.querySelector('#form-periods').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        db.settings.termPeriods = db.settings.terms.map((t, i) => ({
+          start: fd.get(`p${i}start`) || '',
+          end: fd.get(`p${i}end`) || ''
+        }));
+        DB.save();
+        U.toast('Périodes enregistrées', 'success');
       });
 
       function userForm(u) {

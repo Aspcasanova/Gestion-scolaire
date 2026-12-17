@@ -68,6 +68,12 @@
     const rankIdx = ranking.findIndex((r) => r.student.id === studentId);
     const rank = rankIdx >= 0 ? `${rankIdx + 1}${rankIdx === 0 ? 'er' : 'e'}/${ranking.length}` : '—';
     const men = U.mention(rep.moyenne);
+    const conduct = U.conductFor(studentId, term);
+    const period = U.termPeriod(term);
+    const att = U.attendanceInPeriod(studentId, period.start, period.end);
+    const absCount = att.filter((a) => a.status === 'absent').length;
+    const absJust = att.filter((a) => a.status === 'absent' && a.justified).length;
+    const retCount = att.filter((a) => a.status === 'retard').length;
 
     const view = document.getElementById('view');
     view.innerHTML = `
@@ -102,7 +108,15 @@
           <div class="m-item"><div class="v">${rep.totalCoef}</div><div class="l">Total coefficients</div></div>
           <div class="m-item"><div class="v">${rank}</div><div class="l">Rang</div></div>
           <div class="m-item"><div class="v" style="font-size:15px;padding-top:4px"><span class="badge ${men.cls}">${men.label}</span></div><div class="l">Mention</div></div>
+          <div class="m-item"><div class="v">${conduct ? conduct.value + '/10' : '—'}</div><div class="l">Conduite</div></div>
+          <div class="m-item"><div class="v">${absCount}</div><div class="l">Absences</div></div>
+          <div class="m-item"><div class="v">${retCount}</div><div class="l">Retards</div></div>
         </div>
+        ${(absJust > 0 || (conduct && conduct.remark)) ? `
+        <p style="font-size:12px;color:var(--muted);margin:6px 0">
+          ${absJust > 0 ? `Dont ${absJust} absence(s) justifiée(s). ` : ''}
+          ${conduct && conduct.remark ? `Observation : ${U.esc(conduct.remark)}` : ''}
+        </p>` : ''}
         <p style="font-size:12px;color:var(--muted);text-align:center">Fait à ${U.esc(d.settings.address)}, le ${U.fmtDate(U.todayISO())} — Le Directeur</p>
       </div>`;
 
@@ -132,6 +146,14 @@
             ${U.fieldHTML('Trimestre', `<select name="bterm">${d.settings.terms.map((t, i) => `<option value="${i + 1}">${U.esc(t)}</option>`).join('')}</select>`)}
           </div>
           <div id="bulletin-students" style="margin-top:12px"></div>
+        </div>
+        <div class="card">
+          <h3>Note de conduite (sur 10)</h3>
+          <div class="form-grid">
+            ${U.fieldHTML('Classe', `<select name="cclass">${U.selectOptions(d.classes, 'id', (c) => c.name)}</select>`)}
+            ${U.fieldHTML('Trimestre', `<select name="cterm">${d.settings.terms.map((t, i) => `<option value="${i + 1}">${U.esc(t)}</option>`).join('')}</select>`)}
+          </div>
+          <div id="conduct-list" style="margin-top:12px"></div>
         </div>`;
 
       const bs = view.querySelector('[name=bclass]');
@@ -164,6 +186,60 @@
       bs.addEventListener('change', refreshStudentList);
       bt.addEventListener('change', refreshStudentList);
       refreshStudentList();
+
+      const cc = view.querySelector('[name=cclass]');
+      const ct = view.querySelector('[name=cterm]');
+
+      function refreshConduct() {
+        const students = U.studentsOfClass(cc.value);
+        const box = view.querySelector('#conduct-list');
+        const db = DB.load();
+        box.innerHTML = students.length ? `
+          <div class="table-wrap" style="box-shadow:none"><table>
+            <thead><tr><th>Élève</th><th>Conduite /10</th><th>Remarque</th></tr></thead>
+            <tbody>
+              ${students.map((s) => {
+                const c = U.conductFor(s.id, ct.value);
+                return `<tr>
+                  <td><b>${U.esc(U.studentName(s))}</b></td>
+                  <td><input type="number" min="0" max="10" step="0.5" style="width:72px;padding:6px 8px;border:1px solid var(--border);border-radius:8px"
+                    data-cstudent="${s.id}" value="${c ? c.value : ''}"></td>
+                  <td><input type="text" style="width:100%;min-width:180px;padding:6px 8px;border:1px solid var(--border);border-radius:8px"
+                    data-rstudent="${s.id}" placeholder="Remarque (optionnel)" value="${U.esc(c ? c.remark || '' : '')}"></td>
+                </tr>`;
+              }).join('')}
+            </tbody>
+          </table></div>` : `<div class="empty">Aucun élève dans cette classe.</div>`;
+      }
+
+      function saveConduct() {
+        const db = DB.load();
+        view.querySelectorAll('input[data-cstudent]').forEach((inp) => {
+          const sid = inp.dataset.cstudent;
+          const val = inp.value.trim();
+          const remarkEl = view.querySelector(`input[data-rstudent="${sid}"]`);
+          const remark = remarkEl ? remarkEl.value.trim() : '';
+          const existing = U.conductFor(sid, ct.value);
+          if (val === '') {
+            if (existing) db.conduct = db.conduct.filter((c) => c !== existing);
+            return;
+          }
+          const num = Math.max(0, Math.min(10, Number(val)));
+          if (existing) { existing.value = num; existing.remark = remark; }
+          else db.conduct.push({ id: DB.uid('cd'), studentId: sid, term: Number(ct.value), value: num, remark });
+        });
+        DB.save();
+        U.toast('Conduite enregistrée', 'success');
+        refreshConduct();
+      }
+
+      cc.addEventListener('change', refreshConduct);
+      ct.addEventListener('change', refreshConduct);
+      refreshConduct();
+
+      const conductSaveBtn = U.el('<button class="btn">💾 Enregistrer la conduite</button>');
+      conductSaveBtn.onclick = saveConduct;
+      view.querySelector('#conduct-list').after(conductSaveBtn);
 
       view.querySelector('#btn-open-entry').onclick = () => {
         gradeEntry(

@@ -107,6 +107,59 @@
 
   function monthKey(iso) { return (iso || '').slice(0, 7); }
 
+  /* ---------- Code-barres Code 39 (SVG, sans dépendance) ---------- */
+  const CODE39 = {
+    '0': '000110100', '1': '100100001', '2': '001100001', '3': '101100000',
+    '4': '000110001', '5': '100110000', '6': '001110000', '7': '000100101',
+    '8': '100100100', '9': '001100100', 'A': '100001001', 'B': '001001001',
+    'C': '101001000', 'D': '000011001', 'E': '100011000', 'F': '001011000',
+    'G': '000001101', 'H': '100001100', 'I': '001001100', 'J': '000011100',
+    'K': '100000011', 'L': '001000011', 'M': '101000010', 'N': '000010011',
+    'O': '100010010', 'P': '001010010', 'Q': '000000111', 'R': '100000110',
+    'S': '001000110', 'T': '000010110', 'U': '110000001', 'V': '011000001',
+    'W': '111000000', 'X': '010010001', 'Y': '110010000', 'Z': '011010000',
+    '-': '010000101', '.': '110000100', ' ': '011000100', '*': '010010100'
+  };
+
+  function barcode39(text) {
+    const chars = ('*' + String(text || '').toUpperCase() + '*').split('');
+    const narrow = 2, wide = 5, gap = narrow, height = 40;
+    let x = 0;
+    const bars = [];
+    for (const ch of chars) {
+      const pat = CODE39[ch];
+      if (!pat) continue;
+      for (let i = 0; i < 9; i++) {
+        const w = pat[i] === '1' ? wide : narrow;
+        if (i % 2 === 0) bars.push({ x, w });
+        x += w;
+      }
+      x += gap;
+    }
+    const width = x - gap + narrow;
+    return `<svg class="barcode" viewBox="0 0 ${width} ${height}" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Code-barres ${esc(text)}">`
+      + bars.map((b) => `<rect x="${b.x}" y="0" width="${b.w}" height="${height}" fill="#111"/>`).join('')
+      + `</svg>`;
+  }
+
+  /* ---------- Présences sur une période ---------- */
+  function attendanceInPeriod(studentId, start, end) {
+    return DB.load().attendance.filter(
+      (a) => a.studentId === studentId && (!start || a.date >= start) && (!end || a.date <= end)
+    );
+  }
+
+  function conductFor(studentId, term) {
+    return DB.load().conduct.find(
+      (c) => c.studentId === studentId && Number(c.term) === Number(term)
+    ) || null;
+  }
+
+  function termPeriod(term) {
+    const periods = DB.load().settings.termPeriods || [];
+    return periods[Number(term) - 1] || { start: '', end: '' };
+  }
+
   /* ---------- DOM helpers ---------- */
   function el(html) {
     const t = document.createElement('template');
@@ -160,6 +213,7 @@
     fcfa, esc, fmtDate, todayISO, initials, el, openModal, closeModal, toast, confirmDialog,
     fieldHTML, selectOptions, classById, studentById, subjectById, teacherById,
     studentName, studentsOfClass, subjectAverage, termReport, mention, classRanking,
-    expectedForStudent, paidForStudent, monthKey, NOTE_TYPES
+    expectedForStudent, paidForStudent, monthKey, barcode39, attendanceInPeriod,
+    conductFor, termPeriod, NOTE_TYPES
   };
 })();

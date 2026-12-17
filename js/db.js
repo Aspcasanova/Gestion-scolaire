@@ -12,7 +12,13 @@
     phone: '+223 00 00 00 00',
     year: '2024-2025',
     terms: ['1er Trimestre', '2e Trimestre', '3e Trimestre'],
-    currency: 'FCFA'
+    termPeriods: [
+      { start: '2024-10-01', end: '2024-12-31' },
+      { start: '2025-01-01', end: '2025-03-31' },
+      { start: '2025-04-01', end: '2025-07-15' }
+    ],
+    currency: 'FCFA',
+    cardBackText: 'Cette carte est strictement personnelle. Elle doit être portée en permanence dans l\'enceinte de l\'école et présentée à toute demande du personnel. En cas de perte, prévenir immédiatement l\'administration.'
   };
 
   const emptyData = () => ({
@@ -23,9 +29,11 @@
     teachers: [],
     students: [],
     grades: [],
+    conduct: [],
     attendance: [],
     payments: [],
     timetable: [],
+    staff: [],
     counters: { student: 0, receipt: 0 }
   });
 
@@ -105,6 +113,13 @@
     ];
     teachers.forEach((t, i) => { t.id = 't' + (i + 1); d.teachers.push(t); });
 
+    const staff = [
+      { firstName: 'Oumar', lastName: 'Sissoko', position: 'Surveillant général', phone: '+223 76 11 22 33', salary: 90000 },
+      { firstName: 'Mariam', lastName: 'Bah', position: 'Comptable', phone: '+223 66 44 55 66', salary: 110000 },
+      { firstName: 'Sekou', lastName: 'Doumbia', position: 'Gardien', phone: '+223 70 77 88 99', salary: 60000 }
+    ];
+    staff.forEach((p, i) => { p.id = 'p' + (i + 1); d.staff.push(p); });
+
     const classes = [
       { name: '6e A', level: 'Collège', fee: 45000, mainTeacherId: 't1' },
       { name: '5e B', level: 'Collège', fee: 45000, mainTeacherId: 't2' },
@@ -161,6 +176,16 @@
             value: Math.round((6 + ((si * 7 + sub.name.length * 3 + ti * 11) % 140) / 10) * 4) / 4
           });
         });
+      });
+    });
+
+    d.students.forEach((st, si) => {
+      d.conduct.push({
+        id: 'cd' + si,
+        studentId: st.id,
+        term: 1,
+        value: 5 + ((si * 3) % 6),
+        remark: si % 4 === 0 ? 'Élève exemplaire' : (si % 4 === 2 ? 'Doit se montrer plus sérieux(se)' : '')
       });
     });
 

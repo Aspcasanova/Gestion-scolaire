@@ -34,13 +34,30 @@
     DB.save();
   }
 
-  function cardHTML(st, colors) {
+  function cardHTML(st, colors, showBack, backText) {
     const cls = U.classById(st.classId);
     const photo = st.photo
       ? `<img class="idcard-photo-img" src="${st.photo}" alt="Photo">`
       : `<span class="idcard-photo-init">${U.esc(U.initials(st.firstName, st.lastName))}</span>`;
+    const back = showBack ? `
+      <div class="idcard back" style="--card-primary:${colors.primary};--card-secondary:${colors.secondary}">
+        <div class="idcard-band">
+          <div class="idcard-school">${U.esc(DB.load().settings.schoolName)}</div>
+          <div class="idcard-title">VERSO</div>
+        </div>
+        <div class="idcard-body" style="display:block;padding:10px 14px 4px">
+          ${U.barcode39(st.matricule)}
+          <div style="text-align:center;font-weight:800;letter-spacing:2px;font-size:11px;margin:2px 0 6px">${U.esc(st.matricule)}</div>
+          <p class="idcard-rules">${U.esc(backText || '')}</p>
+        </div>
+        <div class="idcard-footer">
+          <span>${U.esc(DB.load().settings.address)}</span>
+          <span>${U.esc(DB.load().settings.phone)}</span>
+        </div>
+      </div>` : '';
     return `
-      <div class="idcard" data-student="${st.id}" style="--card-primary:${colors.primary};--card-secondary:${colors.secondary}">
+      <div class="idcard-pair" data-student="${st.id}">
+        <div class="idcard" style="--card-primary:${colors.primary};--card-secondary:${colors.secondary}">
         <div class="idcard-band">
           <div class="idcard-school">${U.esc(DB.load().settings.schoolName)}</div>
           <div class="idcard-motto">${U.esc(DB.load().settings.motto || '')}</div>
@@ -61,6 +78,8 @@
           <span>Année scolaire ${U.esc(DB.load().settings.year)}</span>
           <span class="idcard-sign">Le Directeur</span>
         </div>
+        </div>
+        ${back}
       </div>`;
   }
 
@@ -129,6 +148,15 @@
           <p style="font-size:12px;color:var(--muted);margin-top:10px">
             Les couleurs sont enregistrées et s'appliquent à toutes les cartes. Changez-les à volonté.
           </p>
+          <div style="display:flex;align-items:center;gap:8px;margin-top:12px">
+            <label style="display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600">
+              <input type="checkbox" name="showback" ${d.settings.showCardBack ? 'checked' : ''}> Afficher le verso (code-barres + règlement)
+            </label>
+          </div>
+          <div class="field" style="margin-top:10px">
+            <label>Texte du verso (règlement)</label>
+            <textarea name="backtext" rows="3">${U.esc(d.settings.cardBackText || '')}</textarea>
+          </div>
         </div>
 
         <div class="filters no-print">
@@ -146,7 +174,7 @@
 
         ${students.length ? `
         <div class="idcards-grid" id="cards-grid">
-          ${students.map((st) => cardHTML(st, colors)).join('')}
+          ${students.map((st) => cardHTML(st, colors, !!d.settings.showCardBack, d.settings.cardBackText)).join('')}
         </div>
         <div class="form-actions no-print" style="margin-top:6px">
           <button class="btn secondary" id="btn-print-cards">🖨️ Imprimer</button>
@@ -181,8 +209,23 @@
         });
       });
 
-      view.querySelectorAll('.idcard').forEach((card) => {
-        card.addEventListener('click', () => askPhoto(card.dataset.student, render));
+      view.querySelectorAll('.idcard:not(.back)').forEach((card) => {
+        card.addEventListener('click', () => askPhoto(card.closest('.idcard-pair').dataset.student, render));
+      });
+
+      const showBack = view.querySelector('[name=showback]');
+      const backText = view.querySelector('[name=backtext]');
+      function saveBack() {
+        const s = DB.load().settings;
+        s.showCardBack = showBack.checked;
+        s.cardBackText = backText.value.trim();
+        DB.save();
+      }
+      showBack.addEventListener('change', () => { saveBack(); U.toast('Verso ' + (showBack.checked ? 'activé' : 'désactivé'), 'success'); render(); });
+      let backTimer = null;
+      backText.addEventListener('input', () => {
+        clearTimeout(backTimer);
+        backTimer = setTimeout(() => { saveBack(); render(); }, 700);
       });
 
       const printBtn = view.querySelector('[data-print]') || view.querySelector('#btn-print-cards');

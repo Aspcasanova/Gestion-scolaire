@@ -6,6 +6,7 @@
     'dashboard': { title: 'Tableau de bord', ico: '📊', render: () => Views.dashboard, roles: ['admin', 'enseignant'] },
     'eleves': { title: 'Élèves', ico: '🧑‍🎓', render: () => Views.students, roles: ['admin', 'enseignant'] },
     'enseignants': { title: 'Enseignants', ico: '👨‍🏫', render: () => Views.teachers, roles: ['admin'] },
+    'personnel': { title: 'Personnel', ico: '🧑‍💼', render: () => Views.staff, roles: ['admin'] },
     'classes': { title: 'Classes & Matières', ico: '🏫', render: () => Views.classes, roles: ['admin', 'enseignant'] },
     'notes': { title: 'Notes & Bulletins', ico: '📝', render: () => Views.grades, roles: ['admin', 'enseignant'] },
     'presences': { title: 'Présences', ico: '✅', render: () => Views.attendance, roles: ['admin', 'enseignant'] },
