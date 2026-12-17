@@ -44,20 +44,46 @@
 
   /* ---------- Calculs scolaires ---------- */
   const NOTE_TYPES = [
+    { key: 'interro1', label: 'Interro 1' },
+    { key: 'interro2', label: 'Interro 2' },
+    { key: 'interro3', label: 'Interro 3' },
+    { key: 'interro4', label: 'Interro 4' },
     { key: 'devoir1', label: 'Devoir 1' },
     { key: 'devoir2', label: 'Devoir 2' },
     { key: 'composition', label: 'Composition' }
   ];
 
+  function gradeConfigKey(subjectId, term) {
+    return subjectId + '|' + term;
+  }
+
+  function countedTypes(subjectId, term) {
+    const cfg = (DB.load().gradeConfig || {})[gradeConfigKey(subjectId, term)];
+    if (cfg && Array.isArray(cfg.counted)) {
+      const set = new Set(cfg.counted);
+      set.add('composition');
+      return NOTE_TYPES.filter((t) => set.has(t.key)).map((t) => t.key);
+    }
+    return ['devoir1', 'devoir2', 'composition'];
+  }
+
+  function setCountedTypes(subjectId, term, keys) {
+    const d = DB.load();
+    d.gradeConfig = d.gradeConfig || {};
+    d.gradeConfig[gradeConfigKey(subjectId, term)] = { counted: [...new Set(keys.filter((k) => k !== 'composition'))] };
+    DB.save();
+  }
+
   function subjectAverage(studentId, subjectId, term) {
     const rows = DB.load().grades.filter(
       (g) => g.studentId === studentId && g.subjectId === subjectId && Number(g.term) === Number(term)
     );
-    if (!rows.length) return null;
-    const weights = { devoir1: 1, devoir2: 1, composition: 2 };
+    const counted = countedTypes(subjectId, term);
+    const used = rows.filter((g) => counted.includes(g.type));
+    if (!used.length) return null;
     let sum = 0, w = 0;
-    rows.forEach((g) => {
-      const wi = weights[g.type] || 1;
+    used.forEach((g) => {
+      const wi = g.type === 'composition' ? 2 : 1;
       sum += (Number(g.value) || 0) * wi;
       w += wi;
     });
@@ -320,6 +346,7 @@
     fcfa, esc, fmtDate, todayISO, initials, el, openModal, closeModal, toast, confirmDialog,
     fieldHTML, selectOptions, classById, studentById, subjectById, teacherById,
     studentName, studentsOfClass, subjectAverage, termReport, mention, classRanking,
+    countedTypes, setCountedTypes, gradeConfigKey,
     expectedForStudent, paidForStudent, monthKey, barcode39, attendanceInPeriod,
     conductFor, termPeriod, receiptsTotal, salariesTotal, treasuryBalance,
     staffById, allStaff, allowedClasses, parseCSV, pickField, parseDateFR,

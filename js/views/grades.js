@@ -5,6 +5,10 @@
   window.Views = window.Views || {};
 
   const GRADE_COLS = {
+    interro1: ['interrogation1', 'interro1', 'interogation1', 'i1'],
+    interro2: ['interrogation2', 'interro2', 'interogation2', 'i2'],
+    interro3: ['interrogation3', 'interro3', 'interogation3', 'i3'],
+    interro4: ['interrogation4', 'interro4', 'interogation4', 'i4'],
     devoir1: ['devoir1', 'devoire1', 'd1', 'devoir1sur20', 'devoirun'],
     devoir2: ['devoir2', 'devoire2', 'd2', 'devoir2sur20', 'devoirdeux'],
     composition: ['composition', 'compo', 'compositionsur20', 'examen']
@@ -43,7 +47,7 @@
     const d = DB.load();
     const box = U.el(`<div>
       <p style="font-size:13px;color:var(--muted);margin-bottom:12px">
-        Une ligne par élève et par matière : <b>Matricule ; Classe ; Matière ; Devoir 1 ; Devoir 2 ; Composition</b>.
+        Une ligne par élève et par matière : <b>Matricule ; Classe ; Matière ; Interro 1 à 4 ; Devoir 1 ; Devoir 2 ; Composition</b>.
         Notes sur 20, virgules décimales acceptées (12,5). Une cellule vide = note non modifiée.
         Le matricule est prioritaire ; à défaut, élève retrouvé par Nom + Prénom + Classe.
       </p>
@@ -68,10 +72,10 @@
 
     box.querySelector('[data-template]').onclick = () => {
       const rows = [
-        ['Matricule', 'Classe', 'Matière', 'Devoir 1', 'Devoir 2', 'Composition'],
-        ['2024-0001', '6e A', 'Mathématiques', '12,5', '14', '15,25'],
-        ['2024-0001', '6e A', 'Français', '10', '11,5', '12'],
-        ['2024-0002', '6e A', 'Mathématiques', '8', '9,5', '13']
+        ['Matricule', 'Classe', 'Matière', 'Interro 1', 'Interro 2', 'Devoir 1', 'Devoir 2', 'Composition'],
+        ['2024-0001', '6e A', 'Mathématiques', '5', '6,5', '12,5', '14', '15,25'],
+        ['2024-0001', '6e A', 'Français', '4', '5', '10', '11,5', '12'],
+        ['2024-0002', '6e A', 'Mathématiques', '3', '4', '8', '9,5', '13']
       ];
       const csv = '\uFEFF' + rows.map((r) => r.map(U.csvEscape).join(';')).join('\r\n');
       U.downloadFile('modele-import-notes.csv', csv, 'text/csv;charset=utf-8');
@@ -186,6 +190,7 @@
     const d = DB.load();
     const students = U.studentsOfClass(classId);
     const sub = U.subjectById(subjectId);
+    const counted = U.countedTypes(subjectId, term);
 
     view.innerHTML = `
       <div class="page-head no-print">
@@ -194,9 +199,16 @@
       </div>
       <div class="card">
         <h3>${U.esc(sub.name)} — ${U.esc((U.classById(classId) || {}).name)} — ${U.esc(d.settings.terms[term - 1] || 'Trimestre ' + term)}</h3>
+        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:14px;padding:10px 14px;margin-bottom:12px;background:var(--bg-soft, #f6f7f5);border:1px solid var(--border);border-radius:12px;font-size:13px">
+          <b>Note de classe calculée sur :</b>
+          ${U.NOTE_TYPES.filter((t) => t.key !== 'composition').map((t) =>
+            `<label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" data-counted="${t.key}" ${counted.includes(t.key) ? 'checked' : ''}> ${t.label}</label>`).join('')}
+          <label style="display:flex;align-items:center;gap:6px"><input type="checkbox" checked disabled> Composition (toujours comptée, coef. 2)</label>
+        </div>
         ${students.length ? `
         <div class="table-wrap" style="box-shadow:none"><table>
-          <thead><tr><th>Élève</th>${U.NOTE_TYPES.map((t) => `<th>${t.label} /20</th>`).join('')}<th>Moyenne</th></tr></thead>
+          <thead><tr><th>Élève</th>${U.NOTE_TYPES.map((t) =>
+            `<th>${t.label} /20${counted.includes(t.key) ? ' <span style="color:var(--ok, #0a7d4f)" title="Comptée dans la note de classe">✓</span>' : ''}</th>`).join('')}<th>Moyenne</th></tr></thead>
           <tbody>
             ${students.map((s) => {
               const cells = U.NOTE_TYPES.map((t) => {
@@ -232,6 +244,8 @@
         if (existing) existing.value = num;
         else db.grades.push({ id: DB.uid('g'), studentId: sid, subjectId, term: Number(term), type, value: num });
       });
+      U.setCountedTypes(subjectId, term,
+        [...view.querySelectorAll('input[data-counted]:checked')].map((c) => c.dataset.counted));
       DB.save();
       U.toast('Notes enregistrées', 'success');
       render();
