@@ -59,8 +59,9 @@
       <form>
         <div class="form-grid">
           ${U.fieldHTML('Nom complet *', `<input name="name" required placeholder="M./Mme …">`)}
-          ${U.fieldHTML('Identifiant *', `<input name="username" required autocomplete="off">`)}
-          ${U.fieldHTML('Mot de passe *', `<input name="pass" required autocomplete="off">`)}
+          ${U.fieldHTML('Email Google (connexion en 1 clic)', `<input name="googleEmail" type="email" placeholder="nom@gmail.com">`)}
+          ${U.fieldHTML('Identifiant (auto si email Google)', `<input name="username" autocomplete="off" placeholder="auto">`)}
+          ${U.fieldHTML('Mot de passe (vide si email Google)', `<input name="pass" autocomplete="off">`)}
           ${U.fieldHTML('Rôle *', `<select name="role">
               <option value="directeur">Directeur (peut gérer plusieurs écoles)</option>
               <option value="comptable">Comptable / Secrétaire</option>
@@ -89,12 +90,21 @@
       const data = Object.fromEntries(fd.entries());
       const schoolIds = fd.getAll('school');
       if (!schoolIds.length) { U.toast('Sélectionnez au moins un établissement', 'error'); return; }
-      if (DB.users().some((u) => u.username === data.username)) {
+      const gEmail = String(data.googleEmail || '').trim().toLowerCase();
+      const username = String(data.username || (gEmail ? gEmail.split('@')[0] : '')).trim();
+      if (!username) { U.toast('Renseignez un identifiant ou un email Google', 'error'); return; }
+      if (!gEmail && !data.pass) { U.toast('Renseignez un mot de passe ou un email Google', 'error'); return; }
+      if (DB.users().some((u2) => u2.username === username)) {
         U.toast('Cet identifiant existe déjà', 'error');
         return;
       }
-      DB.createUser({ username: data.username, pass: data.pass, name: data.name, role: data.role, schoolIds, linkId: null });
-      U.toast(`Accès créé : ${data.name} (@${data.username})`, 'success');
+      if (gEmail && DB.users().some((u2) => String(u2.googleEmail || '').toLowerCase() === gEmail)) {
+        U.toast('Cet email Google est déjà rattaché à un autre compte', 'error');
+        return;
+      }
+      DB.createUser({ username, pass: data.pass || '', googleEmail: gEmail, name: data.name, role: data.role, schoolIds, linkId: null });
+      U.audit('Création', `Accès créé pour ${data.name} (@${username})${gEmail ? ' — connexion Google' : ''}`);
+      U.toast(`Accès créé : ${data.name} (@${username})${gEmail ? ' — connexion avec Google' : ''}`, 'success');
       U.closeModal();
       onDone();
     });

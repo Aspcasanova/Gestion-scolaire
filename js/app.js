@@ -49,27 +49,49 @@
   /* ---------- Connexion ---------- */
   function renderLogin() {
     const wrap = document.getElementById('app');
+    const hasGoogle = !!U.Google.clientId();
     wrap.innerHTML = `
       <div class="login-screen">
         <div class="login-card">
           <div class="logo">🎓</div>
           <h1>Kalanko Écoles</h1>
           <p class="sub">Plateforme de gestion scolaire multi-établissements</p>
-          <form id="login-form">
-            <div class="field" style="margin-bottom:10px">
-              <label>Identifiant</label>
-              <input name="username" autocomplete="username" required>
-            </div>
-            <div class="field" style="margin-bottom:14px">
-              <label>Mot de passe</label>
-              <input name="pass" type="password" autocomplete="current-password" required>
-            </div>
-            <button class="btn" style="width:100%;justify-content:center">Se connecter</button>
-          </form>
-          <p class="login-hint">
-            Démo : <b>promoteur / promoteur123</b> · <b>directeur / directeur123</b><br>
-            comptable / compta123 · enseignant / prof123 · surveillant / surv123
-          </p>
+          ${hasGoogle ? `
+            <div id="gsi-login" style="display:flex;justify-content:center;margin:10px 0"></div>
+            <p style="text-align:center;font-size:12.5px;color:var(--muted)">
+              Connectez-vous avec le compte Google rattaché par le promoteur.
+            </p>
+            <p style="text-align:center;margin:6px 0">
+              <a href="#" id="toggle-form" style="font-size:12px;color:var(--muted)">Utiliser un identifiant / code d'activation</a>
+            </p>
+            <form id="login-form" style="display:none">
+              <div class="field" style="margin-bottom:10px">
+                <label>Identifiant</label>
+                <input name="username" autocomplete="username" required>
+              </div>
+              <div class="field" style="margin-bottom:14px">
+                <label>Mot de passe</label>
+                <input name="pass" type="password" autocomplete="current-password" required>
+              </div>
+              <button class="btn" style="width:100%;justify-content:center">Se connecter</button>
+            </form>
+          ` : `
+            <form id="login-form">
+              <div class="field" style="margin-bottom:10px">
+                <label>Identifiant</label>
+                <input name="username" autocomplete="username" required>
+              </div>
+              <div class="field" style="margin-bottom:14px">
+                <label>Mot de passe</label>
+                <input name="pass" type="password" autocomplete="current-password" required>
+              </div>
+              <button class="btn" style="width:100%;justify-content:center">Se connecter</button>
+            </form>
+            <p class="login-hint">
+              Démo : <b>promoteur / promoteur123</b> · <b>directeur / directeur123</b><br>
+              comptable / compta123 · enseignant / prof123 · surveillant / surv123
+            </p>
+          `}
           <p style="text-align:center;margin:6px 0 0"><a href="#/admin" style="font-size:12px;color:var(--muted)">🛡️ Portail Super Admin</a></p>
         </div>
       </div>`;
@@ -87,6 +109,55 @@
       if (!user) { U.toast('Identifiant ou mot de passe incorrect', 'error'); return; }
       finishLogin(user);
     });
+
+    const gsiMount = wrap.querySelector('#gsi-login');
+    if (gsiMount) {
+      U.Google.button(gsiMount, (payload) => googleLogin(payload)).catch((err) => {
+        gsiMount.innerHTML = `<p style="font-size:12.5px;color:var(--muted);text-align:center">${U.esc(err.message)}</p>`;
+        const f = wrap.querySelector('#login-form');
+        if (f) f.style.display = '';
+      });
+    }
+    const toggle = wrap.querySelector('#toggle-form');
+    if (toggle) toggle.onclick = (e) => {
+      e.preventDefault();
+      const f = wrap.querySelector('#login-form');
+      f.style.display = f.style.display === 'none' ? '' : 'none';
+    };
+  }
+
+  /* Connexion par compte Google : l'email doit avoir été rattaché par le
+     promoteur (Paramètres > Utilisateurs) ou être celui du propriétaire. */
+  function googleLogin(payload) {
+    const email = (payload.email || '').toLowerCase();
+    if (!email) { U.toast('Aucun email reçu de Google', 'error'); return; }
+    if (payload.email_verified === false) { U.toast('Email Google non vérifié', 'error'); return; }
+    const cfg = DB.platform().adminConfig || {};
+    if (cfg.ownerEmail && email === String(cfg.ownerEmail).toLowerCase()) {
+      let owner = DB.users().find(
+        (u) => u.role === 'promoteur' && String(u.googleEmail || '').toLowerCase() === email
+      );
+      if (!owner) {
+        DB.createUser({
+          name: payload.name || 'Super Admin',
+          username: email.split('@')[0],
+          pass: '',
+          role: 'promoteur',
+          schoolIds: [],
+          googleEmail: email
+        });
+        owner = DB.users().find((u) => String(u.googleEmail || '').toLowerCase() === email);
+      }
+      finishLogin(owner);
+      return;
+    }
+    const user = DB.users().find((u) => String(u.googleEmail || '').toLowerCase() === email);
+    if (!user) {
+      U.toast(`Compte Google non reconnu (${email}). Demandez au promoteur de rattacher votre email.`, 'error');
+      return;
+    }
+    if (!user.pass && user.setupCode) { renderActivate(user); return; }
+    finishLogin(user);
   }
 
   function finishLogin(user) {

@@ -63,3 +63,16 @@ Toutes les données restent stockées localement (hors ligne), **et** une copie 
 Le portail promoteur dispose aussi de **☁️ Tout sauvegarder** (groupe entier) et **☁️ Cloud** par école.
 
 > À savoir : la clé sert de mot de passe d'accès à la sauvegarde : conservez-la comme un mot de passe, toute personne la connaissant peut lire ou remplacer la sauvegarde. L'API refuse les données > ~1,9 Mo par bloc (divisez le groupe en plusieurs clés si besoin). La vérification Google du portail Super Admin et cette sauvegarde ne créent aucune synchronisation temps réel entre appareils : le dernier qui sauvegarde fait foi — pour du multi-appareils temps réel, la prochaine étape serait de faire de D1 la source de données principale (Workers API complète).
+
+## 🔑 Connexion Google pour tous (postes compris)
+
+Une fois la connexion Google configurée (Portail Super Admin, voir plus haut), **tout le monde se connecte avec son compte Google — plus de formulaire** :
+
+1. **Promoteur / Super Admin** : son email Google (propriétaire du portail) ouvre automatiquement l'application en accès promoteur complet — sans aucun compte à créer.
+2. **Postes (directeur, comptable, enseignant, surveillant)** : le promoteur crée chaque accès dans *Portail promoteur → 👤 Créer un accès* ou *Paramètres → Utilisateurs* en renseignant simplement le **nom + email Google + rôle + école(s)** (l'identifiant est déduit de l'email ; mot de passe inutile).
+3. Sur chaque poste (ordinateur du directeur, téléphone de l'enseignant…) : installation de l'application, puis **bouton Google** → accès immédiat aux seules données de son rôle.
+
+- L'écran de connexion affiche le bouton Google en principal ; un lien discret *« Utiliser un identifiant / code d'activation »* conserve la connexion classique (utile hors ligne ou avant configuration Google — l'invitation WhatsApp par code d'activation reste disponible pour un compte sans email Google).
+- Le badge **G** dans la liste des utilisateurs signale les comptes à connexion Google.
+- Un même email Google ne peut être rattaché qu'à un seul compte.
+- À savoir : le site étant statique (sans serveur), Google prouve l'identité, mais les droits d'accès sont enregistrés dans l'application. La protection serveur réelle viendra avec la migration vers D1 comme base principale.

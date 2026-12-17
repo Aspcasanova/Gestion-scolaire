@@ -55,7 +55,7 @@
                 return (u.schoolIds || []).some((id) => (me.schoolIds || []).includes(id));
               }).map((u) => `<tr>
                 <td><b>${U.esc(u.name)}</b></td>
-                <td>@${U.esc(u.username)}</td>
+                <td>@${U.esc(u.username)} ${u.googleEmail ? '<span class="badge ok" title="Connexion Google">G</span>' : ''}</td>
                 <td><span class="badge ${u.role === 'promoteur' ? 'warn' : u.role === 'directeur' ? 'info' : 'muted'}">${U.esc(App.ROLE_LABELS[u.role] || u.role)}</span></td>
                 <td style="white-space:normal;max-width:260px">${(u.schoolIds || []).length
                   ? (u.schoolIds || []).map((id) => U.esc(App.schoolName(id))).join(', ')
@@ -157,8 +157,9 @@
           <form>
             <div class="form-grid">
               ${U.fieldHTML('Nom complet *', `<input name="name" required value="${U.esc(u && u.name)}">`)}
-              ${U.fieldHTML('Identifiant *', `<input name="username" required value="${U.esc(u && u.username)}">`)}
-              ${U.fieldHTML(u ? 'Mot de passe (vide = inchangé)' : 'Mot de passe (vide = invitation WhatsApp)', `<input name="pass" type="text" placeholder="${u ? '••••••' : 'Laisser vide → invitation WhatsApp'}" value="${u ? U.esc(u.pass || '') : ''}">`)}
+              ${U.fieldHTML('Email Google (connexion en 1 clic)', `<input name="googleEmail" type="email" placeholder="nom@gmail.com" value="${U.esc(u && u.googleEmail || '')}">`)}
+              ${U.fieldHTML('Identifiant (auto si email Google)', `<input name="username" autocomplete="off" placeholder="auto" value="${U.esc(u && u.username)}">`)}
+              ${U.fieldHTML(u ? 'Mot de passe (vide = inchangé)' : 'Mot de passe (vide = invitation WhatsApp)', `<input name="pass" type="text" placeholder="${u ? '••••••' : 'Laisser vide si email Google'}" value="${u ? U.esc(u.pass || '') : ''}">`)}
               ${U.fieldHTML('Numéro WhatsApp (pour l\'invitation)', `<input name="phone" type="tel" placeholder="ex. 76 00 00 00 ou 223 76 00 00 00" value="${U.esc(u && u.phone || '')}">`)}
               ${U.fieldHTML('Salaire mensuel (FCFA) — pour le rôle Directeur', `<input name="salary" type="number" min="0" step="5000" placeholder="ex. 250000" value="${u && u.salary ? u.salary : ''}">`)}
               ${U.fieldHTML('Rôle', `<select name="role">
@@ -190,14 +191,21 @@
           const data = Object.fromEntries(fd.entries());
           const schoolIds = fd.getAll('school');
           if (!schoolIds.length) { U.toast('Sélectionnez au moins un établissement', 'error'); return; }
-          if (DB.users().some((x) => x.username === data.username && (!u || x.id !== u.id))) {
+          const gEmail = String(data.googleEmail || '').trim().toLowerCase();
+          const username = String(data.username || (gEmail ? gEmail.split('@')[0] : '')).trim();
+          if (!username) { U.toast('Renseignez un identifiant ou un email Google', 'error'); return; }
+          if (DB.users().some((x) => x.username === username && (!u || x.id !== u.id))) {
             U.toast('Cet identifiant existe déjà', 'error');
+            return;
+          }
+          if (gEmail && DB.users().some((x) => String(x.googleEmail || '').toLowerCase() === gEmail && (!u || x.id !== u.id))) {
+            U.toast('Cet email Google est déjà rattaché à un autre compte', 'error');
             return;
           }
           let setupCode = null;
           let pendingInvite = false;
           if (!u) {
-            if (data.pass) {
+            if (data.pass || gEmail) {
               setupCode = null;
             } else {
               setupCode = String(Math.floor(100000 + Math.random() * 900000));
@@ -205,8 +213,9 @@
             }
           }
           const record = {
-            name: data.name, username: data.username,
+            name: data.name, username,
             pass: u ? (data.pass || u.pass) : (data.pass || ''),
+            googleEmail: gEmail,
             phone: (data.phone || '').trim(),
             salary: Number(data.salary) || 0,
             role: data.role, schoolIds, linkId: data.linkId || null
