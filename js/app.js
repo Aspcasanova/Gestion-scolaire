@@ -69,19 +69,69 @@
     wrap.querySelector('#login-form').addEventListener('submit', (e) => {
       e.preventDefault();
       const fd = new FormData(e.target);
+      const username = String(fd.get('username')).trim();
+      const pending = DB.users().find(
+        (u) => u.username === username && !u.pass && u.setupCode
+      );
+      if (pending) { renderActivate(pending); return; }
       const user = DB.users().find(
-        (u) => u.username === String(fd.get('username')).trim() && u.pass === String(fd.get('pass'))
+        (u) => u.username === username && u.pass === String(fd.get('pass'))
       );
       if (!user) { U.toast('Identifiant ou mot de passe incorrect', 'error'); return; }
-      const allowed = DB.allowedSchools({ role: user.role, schoolIds: user.schoolIds || [] });
-      if (!allowed.length) {
-        U.toast('Aucun établissement actif ne vous est rattaché. Contactez le promoteur.', 'error');
-        return;
-      }
-      DB.setSession(user, allowed[0].id);
-      U.toast(`Bienvenue, ${user.name} !`, 'success');
-      renderApp();
-      navigate('dashboard');
+      finishLogin(user);
+    });
+  }
+
+  function finishLogin(user) {
+    const allowed = DB.allowedSchools({ role: user.role, schoolIds: user.schoolIds || [] });
+    if (!allowed.length) {
+      U.toast('Aucun établissement actif ne vous est rattaché. Contactez le promoteur.', 'error');
+      return;
+    }
+    DB.setSession(user, allowed[0].id);
+    U.toast(`Bienvenue, ${user.name} !`, 'success');
+    renderApp();
+    navigate('dashboard');
+  }
+
+  /* Première connexion : l'utilisateur définit son mot de passe avec le code reçu par WhatsApp */
+  function renderActivate(user) {
+    const wrap = document.getElementById('app');
+    wrap.innerHTML = `
+      <div class="login-screen">
+        <div class="login-card">
+          <div class="logo">🔑</div>
+          <h1>Bienvenue, ${U.esc(user.name)}</h1>
+          <p class="sub">Définissez votre mot de passe avec le code reçu sur WhatsApp</p>
+          <form id="activate-form">
+            <div class="field" style="margin-bottom:10px">
+              <label>Code d'activation (6 chiffres)</label>
+              <input name="code" inputmode="numeric" maxlength="6" autocomplete="one-time-code" required>
+            </div>
+            <div class="field" style="margin-bottom:10px">
+              <label>Nouveau mot de passe</label>
+              <input name="newpass" type="password" minlength="4" autocomplete="new-password" required>
+            </div>
+            <div class="field" style="margin-bottom:14px">
+              <label>Confirmer le mot de passe</label>
+              <input name="confirm" type="password" minlength="4" autocomplete="new-password" required>
+            </div>
+            <button class="btn" style="width:100%;justify-content:center">Activer mon compte</button>
+          </form>
+          <p class="login-hint">Identifiant : <b>${U.esc(user.username)}</b></p>
+        </div>
+      </div>`;
+    wrap.querySelector('#activate-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const code = String(fd.get('code')).trim();
+      const p1 = String(fd.get('newpass'));
+      const p2 = String(fd.get('confirm'));
+      if (p1 !== p2) { U.toast('Les deux mots de passe ne correspondent pas', 'error'); return; }
+      const res = DB.activateUser(user.id, code, p1);
+      if (!res.ok) { U.toast(res.error, 'error'); return; }
+      U.toast('Compte activé ! Mot de passe défini.', 'success');
+      finishLogin(res.user);
     });
   }
 

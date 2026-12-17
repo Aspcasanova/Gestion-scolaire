@@ -124,7 +124,8 @@
             <div class="form-grid">
               ${U.fieldHTML('Nom complet *', `<input name="name" required value="${U.esc(u && u.name)}">`)}
               ${U.fieldHTML('Identifiant *', `<input name="username" required value="${U.esc(u && u.username)}">`)}
-              ${U.fieldHTML('Mot de passe *', `<input name="pass" required value="${U.esc(u && u.pass)}">`)}
+              ${U.fieldHTML(u ? 'Mot de passe (vide = inchangé)' : 'Mot de passe (vide = invitation WhatsApp)', `<input name="pass" type="text" placeholder="${u ? '••••••' : 'Laisser vide → invitation WhatsApp'}" value="${u ? U.esc(u.pass || '') : ''}">`)}
+              ${U.fieldHTML('Numéro WhatsApp (pour l\'invitation)', `<input name="phone" type="tel" placeholder="ex. 76 00 00 00 ou 223 76 00 00 00" value="${U.esc(u && u.phone || '')}">`)}
               ${U.fieldHTML('Rôle', `<select name="role">
                   ${roleOptions.map(([v, l]) => `<option value="${v}" ${u && u.role === v ? 'selected' : ''}>${l}</option>`).join('')}
                 </select>`)}
@@ -158,14 +159,72 @@
             U.toast('Cet identifiant existe déjà', 'error');
             return;
           }
-          const record = { name: data.name, username: data.username, pass: data.pass, role: data.role, schoolIds, linkId: data.linkId || null };
-          if (u) { Object.assign(u, record); U.toast('Utilisateur mis à jour', 'success'); }
-          else { DB.createUser(record); U.toast('Utilisateur ajouté', 'success'); }
+          let setupCode = null;
+          let pendingInvite = false;
+          if (!u) {
+            if (data.pass) {
+              setupCode = null;
+            } else {
+              setupCode = String(Math.floor(100000 + Math.random() * 900000));
+              pendingInvite = true;
+            }
+          }
+          const record = {
+            name: data.name, username: data.username,
+            pass: u ? (data.pass || u.pass) : (data.pass || ''),
+            phone: (data.phone || '').trim(),
+            role: data.role, schoolIds, linkId: data.linkId || null
+          };
+          if (setupCode) record.setupCode = setupCode;
+          if (u) { Object.assign(u, record); if (u.pass) delete u.setupCode; U.toast('Utilisateur mis à jour', 'success'); }
+          else {
+            DB.createUser(record);
+            U.toast('Utilisateur ajouté', 'success');
+          }
           DB.savePlatform();
           U.closeModal();
           render();
+          if (pendingInvite) whatsappInvite(record, setupCode);
         });
         U.openModal(u ? 'Modifier l\'utilisateur' : 'Nouvel utilisateur', box);
+      }
+
+      /* Invitation WhatsApp : l'utilisateur définit lui-même son mot de passe */
+      function whatsappInvite(record, code) {
+        const roleLabels = { directeur: 'Directeur', comptable: 'Comptable', enseignant: 'Enseignant', surveillant: 'Surveillant', promoteur: 'Promoteur' };
+        const appUrl = location.origin + location.pathname;
+        const schoolName = record.schoolIds && record.schoolIds.length ? App.schoolName(record.schoolIds[0]) : '';
+        const msg = `🎓 *Kalanko Écoles${schoolName ? ' — ' + schoolName : ''}*\n\n` +
+          `Bonjour ${record.name}, votre compte *${roleLabels[record.role] || record.role}* a été créé.\n\n` +
+          `📲 Ouvrez l'application : ${appUrl}\n` +
+          `👤 Identifiant : ${record.username}\n` +
+          `🔑 Code d'activation : *${code}*\n\n` +
+          `Saisissez votre identifiant sur l'écran de connexion : l'app vous demandera ce code pour définir votre mot de passe.`;
+        const digits = (record.phone || '').replace(/\D/g, '');
+        const wa = 'https://wa.me/' + digits + '?text=' + encodeURIComponent(msg);
+        const box = U.el(`<div>
+          <p style="font-size:13.5px;margin-bottom:10px">
+            Compte créé <b>sans mot de passe</b>. Envoyez l'invitation sur WhatsApp :
+            l'utilisateur définira son mot de passe avec le code d'activation.
+          </p>
+          <div class="field"><label>Message d'invitation</label>
+            <textarea readonly rows="9" id="wa-msg" style="width:100%;padding:10px;border:1px solid var(--border);border-radius:10px;font-size:13px;font-family:inherit">${U.esc(msg)}</textarea>
+          </div>
+          <p style="font-size:13px">Code d'activation : <b style="font-size:16px;letter-spacing:2px">${code}</b>
+            ${digits ? '' : '— <span style="color:var(--danger)">numéro WhatsApp manquant : copiez le message</span>'}</p>
+          <div class="form-actions">
+            ${digits ? `<a class="btn" href="${wa}" target="_blank" rel="noopener">📤 Envoyer sur WhatsApp</a>` : ''}
+            <button class="btn secondary" type="button" data-copy>📋 Copier le message</button>
+            <button class="btn secondary" type="button" data-cancel>Fermer</button>
+          </div>
+        </div>`);
+        box.querySelector('[data-cancel]').onclick = U.closeModal;
+        box.querySelector('[data-copy]').onclick = () => {
+          const txt = box.querySelector('#wa-msg').value;
+          if (navigator.clipboard) navigator.clipboard.writeText(txt).then(() => U.toast('Message copié', 'success'));
+          else { box.querySelector('#wa-msg').select(); document.execCommand('copy'); U.toast('Message copié', 'success'); }
+        };
+        U.openModal('Invitation WhatsApp', box);
       }
 
       view.querySelector('#btn-add-user').onclick = () => userForm(null);

@@ -201,6 +201,20 @@
     savePlatform();
   }
 
+  /* Activation : l'utilisateur définit son mot de passe avec le code reçu par WhatsApp */
+  function activateUser(userId, code, newPassword) {
+    const p = loadPlatform();
+    const u = (p.users || []).find((x) => x.id === userId);
+    if (!u) return { ok: false, error: 'Utilisateur introuvable.' };
+    if (u.pass) return { ok: false, error: 'Ce compte est déjà activé.' };
+    if (String(code).trim() !== String(u.setupCode || '')) return { ok: false, error: 'Code d\'activation incorrect.' };
+    if (!newPassword || newPassword.length < 4) return { ok: false, error: 'Mot de passe trop court (4 caractères minimum).' };
+    u.pass = newPassword;
+    delete u.setupCode;
+    savePlatform();
+    return { ok: true, user: u };
+  }
+
   /* ---------- Session ---------- */
   function getSession() {
     try { return JSON.parse(localStorage.getItem(SESSION_KEY)); } catch (e) { return null; }
@@ -360,7 +374,7 @@
   window.DB = {
     ROLES, load, save, loadSchool, savePlatform, platform: loadPlatform,
     createSchool, setSchoolStatus, deleteSchool, schools, allowedSchools, setActiveSchool,
-    users, createUser, getSession, setSession,
+    users, createUser, activateUser, getSession, setSession,
     nextStudentMatricule, nextReceiptNo, nextSalaryReceiptNo, uid,
     reset: () => {
       Object.keys(localStorage).filter((k) => k.startsWith('gs_')).forEach((k) => localStorage.removeItem(k));
