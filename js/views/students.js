@@ -348,6 +348,7 @@
                 <td>${balance > 0 ? `<span class="badge danger">${U.fcfa(balance)}</span>` : `<span class="badge ok">À jour</span>`}</td>
                 <td><span class="badge ${s.status === 'actif' ? 'ok' : 'muted'}">${U.esc(s.status)}</span></td>
                 <td><div class="actions-cell">
+                  ${balance > 0 && s.phone ? `<button class="btn small secondary" data-remind="${s.id}" title="Relance WhatsApp du solde">📤</button>` : ''}
                   <button class="btn small secondary" data-edit="${s.id}">✏️</button>
                   <button class="btn small danger" data-del="${s.id}">🗑️</button>
                 </div></td>
@@ -368,6 +369,13 @@
       });
       view.querySelectorAll('[data-edit]').forEach((b) => {
         b.onclick = (e) => { e.stopPropagation(); studentForm(U.studentById(b.dataset.edit), render); };
+      });
+      view.querySelectorAll('[data-remind]').forEach((b) => {
+        b.onclick = (e) => {
+          e.stopPropagation();
+          const rem = U.paymentReminder(b.dataset.remind);
+          if (rem && U.openWhatsApp(rem.phone, rem.msg)) U.toast('Relance WhatsApp préparée — appuyez sur Envoyer', 'success');
+        };
       });
       view.querySelectorAll('[data-del]').forEach((b) => {
         b.onclick = (e) => {

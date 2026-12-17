@@ -163,16 +163,22 @@
           </tbody>
         </table></div>` : `<div class="card empty"><div class="ico">💳</div><p>Aucun paiement pour ce filtre.</p></div>`}
 
-        <div class="page-head" style="margin-top:26px"><h2>Suivi des impayés</h2></div>
+        <div class="page-head" style="margin-top:26px">
+          <h2>Suivi des impayés</h2>
+          <div class="actions">
+            ${debtors.length ? '<button class="btn" id="btn-remind-all">📤 Relance groupée WhatsApp</button>' : ''}
+          </div>
+        </div>
         ${debtors.length ? `
         <div class="table-wrap"><table>
-          <thead><tr><th>Élève</th><th>Classe</th><th>Téléphone tuteur</th><th>Solde dû</th></tr></thead>
+          <thead><tr><th>Élève</th><th>Classe</th><th>Téléphone tuteur</th><th>Solde dû</th><th>Relance</th></tr></thead>
           <tbody>
             ${debtors.map((r) => `<tr>
               <td><b>${U.esc(U.studentName(r.s))}</b></td>
               <td>${U.esc((U.classById(r.s.classId) || {}).name || '—')}</td>
               <td>${U.esc(r.s.phone || '—')}</td>
               <td><span class="badge danger">${U.fcfa(r.balance)}</span></td>
+              <td><button class="btn small" data-remind="${r.s.id}" ${r.s.phone ? '' : 'disabled title="Aucun téléphone tuteur"'}>📤 Relance</button></td>
             </tr>`).join('')}
           </tbody>
         </table></div>` : `<div class="card empty"><div class="ico">🎉</div><p>Tous les élèves sont à jour de paiement.</p></div>`}`;
@@ -193,9 +199,65 @@
           });
         };
       });
+      view.querySelectorAll('[data-remind]').forEach((b) => {
+        b.onclick = () => {
+          const rem = U.paymentReminder(b.dataset.remind);
+          if (!rem) return;
+          if (!U.openWhatsApp(rem.phone, rem.msg)) {
+            U.toast('Aucun numéro de téléphone tuteur pour cet élève', 'error');
+            return;
+          }
+          U.toast('Relance WhatsApp préparée — appuyez sur Envoyer', 'success');
+        };
+      });
+
+      const remindAll = view.querySelector('#btn-remind-all');
+      if (remindAll) remindAll.onclick = () => remindAllModal();
+
       view.querySelectorAll('.filters select, .filters input').forEach((f) => {
         f.addEventListener('change', render);
       });
+    }
+
+    /* Relance groupée : une fenêtre WhatsApp par famille, à envoyer une par une */
+    function remindAllModal() {
+      const d = DB.load();
+      const debtors = d.students.filter((s) => s.status !== 'radié')
+        .map((s) => ({ s, balance: U.expectedForStudent(s) - U.paidForStudent(s.id) }))
+        .filter((r) => r.balance > 0)
+        .sort((a, b) => b.balance - a.balance);
+      const box = U.el(`<div>
+        <p style="font-size:13px;color:var(--muted);margin-bottom:12px">
+          ${debtors.length} famille(s) à relancer. Ouvrez et envoyez chaque message,
+          puis passez au suivant — WhatsApp n'autorise pas l'envoi automatique en masse.
+        </p>
+        <div class="table-wrap" style="box-shadow:none"><table>
+          <thead><tr><th>Élève</th><th>Classe</th><th>Solde</th><th></th></tr></thead>
+          <tbody>
+            ${debtors.map((r) => `<tr data-row="${r.s.id}">
+              <td><b>${U.esc(U.studentName(r.s))}</b></td>
+              <td>${U.esc((U.classById(r.s.classId) || {}).name || '—')}</td>
+              <td><span class="badge danger">${U.fcfa(r.balance)}</span></td>
+              <td>${r.s.phone
+                ? `<button class="btn small" data-send="${r.s.id}">📤 Envoyer</button>`
+                : '<span class="badge muted">Pas de téléphone</span>'}</td>
+            </tr>`).join('')}
+          </tbody>
+        </table></div>
+        <div class="form-actions"><button class="btn secondary" data-close>Fermer</button></div>
+      </div>`);
+      box.querySelector('[data-close]').onclick = U.closeModal;
+      box.querySelectorAll('[data-send]').forEach((b) => {
+        b.onclick = () => {
+          const rem = U.paymentReminder(b.dataset.send);
+          if (!rem || !U.openWhatsApp(rem.phone, rem.msg)) return;
+          b.textContent = '✅ Préparé';
+          b.disabled = true;
+          const row = box.querySelector(`tr[data-row="${b.dataset.send}"]`);
+          if (row) row.style.opacity = '.55';
+        };
+      });
+      U.openModal('Relance groupée WhatsApp', box);
     }
 
     render();

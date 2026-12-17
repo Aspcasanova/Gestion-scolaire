@@ -231,6 +231,31 @@
 
   function monthKey(iso) { return (iso || '').slice(0, 7); }
 
+  /* ---------- Relance WhatsApp des impayés ---------- */
+  function paymentReminder(studentId) {
+    const st = studentById(studentId);
+    if (!st) return null;
+    const d = DB.load();
+    const expected = expectedForStudent(st);
+    const paid = paidForStudent(st.id);
+    const balance = Math.max(0, expected - paid);
+    const cls = classById(st.classId);
+    const msg = `🎓 *${d.settings.schoolName}*\n\n` +
+      `Bonjour ${st.guardianName || 'Cher parent'},\n\n` +
+      `Sauf erreur de notre part, la scolarité de *${studentName(st)}* (classe ${cls ? cls.name : '—'}) présente un solde impayé à ce jour.\n\n` +
+      `🧾 Montant : ${fcfa(expected)}\n✅ Déjà payé : ${fcfa(paid)}\n⚠️ Reste à payer : *${fcfa(balance)}*\n\n` +
+      `Nous vous prions de bien vouloir procéder au règlement. Merci de votre confiance !`;
+    return { balance, expected, paid, phone: st.phone || '', msg };
+  }
+
+  function openWhatsApp(phone, msg) {
+    let digits = String(phone || '').replace(/\D/g, '');
+    if (!digits) return false;
+    if (digits.length === 8) digits = '223' + digits;
+    window.open('https://wa.me/' + digits + '?text=' + encodeURIComponent(msg), '_blank', 'noopener');
+    return true;
+  }
+
   /* ---------- Code-barres Code 39 (SVG, sans dépendance) ---------- */
   const CODE39 = {
     '0': '000110100', '1': '100100001', '2': '001100001', '3': '101100000',
@@ -450,6 +475,6 @@
     expectedForStudent, paidForStudent, monthKey, barcode39, attendanceInPeriod,
     conductFor, termPeriod, receiptsTotal, salariesTotal, treasuryBalance,
     staffById, allStaff, allowedClasses, parseCSV, pickField, parseDateFR,
-    normKey, csvEscape, downloadFile
+    normKey, csvEscape, downloadFile, paymentReminder, openWhatsApp
   };
 })();
