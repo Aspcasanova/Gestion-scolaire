@@ -216,6 +216,10 @@
     const evals = U.evalsFor(subjectId, term);
     const counted = U.countedTypes(subjectId, term);
     const backFn = () => render();
+    const college = U.classCycle(classId) === 'college';
+    const compoLabel = college
+      ? 'Note de trimestre (composition) — calculée à part : moyenne = (note de classe + trimestre) / 2'
+      : 'Composition (toujours comptée, coef. 2)';
 
     view.innerHTML = `
       <div class="page-head no-print">
@@ -234,7 +238,7 @@
           <b>Note de classe calculée sur :</b>
           ${evals.map((ev) =>
             `<label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" data-counted="${ev.id}" ${counted.includes(ev.id) ? 'checked' : ''}> ${U.esc(ev.label)}</label>`).join('')}
-          <label style="display:flex;align-items:center;gap:6px"><input type="checkbox" checked disabled> Composition (toujours comptée, coef. 2)</label>
+          <label style="display:flex;align-items:center;gap:6px"><input type="checkbox" checked disabled> ${compoLabel}</label>
         </div>
         ${students.length ? `
         <div class="table-wrap" style="box-shadow:none"><table>
@@ -320,6 +324,7 @@
     const men = U.mention(rep.moyenne);
     const conduct = U.conductFor(studentId, term);
     const period = U.termPeriod(term);
+    const college = U.classCycle(cls.id) === 'college';
     const att = U.attendanceInPeriod(studentId, period.start, period.end);
     const absCount = att.filter((a) => a.status === 'absent').length;
     const absJust = att.filter((a) => a.status === 'absent' && a.justified).length;
@@ -342,15 +347,19 @@
         </div>
         <h4>Bulletin du ${U.esc(d.settings.terms[term - 1] || 'Trimestre ' + term)}</h4>
         <div class="table-wrap" style="box-shadow:none"><table>
-          <thead><tr><th>Matière</th><th>Coef.</th><th>Moyenne /20</th><th>Points</th></tr></thead>
+          <thead><tr><th>Matière</th><th>Coef.</th>
+            ${college ? '<th>Note classe /20</th><th>Note trimestre /20</th>' : ''}
+            <th>Moyenne /20</th><th>Points</th></tr></thead>
           <tbody>
             ${rep.rows.map((r) => `<tr>
               <td>${U.esc(r.subject.name)}</td>
               <td>${r.subject.coefficient}</td>
+              ${college ? `<td>${r.classAvg !== null && r.classAvg !== undefined ? r.classAvg.toFixed(2) : '—'}</td>
+                <td>${r.termAvg !== null && r.termAvg !== undefined ? r.termAvg.toFixed(2) : '—'}</td>` : ''}
               <td>${r.avg !== null ? r.avg.toFixed(2) : '—'}</td>
               <td>${r.points !== null ? r.points.toFixed(2) : '—'}</td>
             </tr>`).join('')}
-            <tr><td colspan="3" style="text-align:right"><b>Totaux</b></td><td><b>${rep.totalPoints.toFixed(2)}</b></td></tr>
+            <tr><td colspan="${college ? 5 : 3}" style="text-align:right"><b>Totaux</b></td><td><b>${rep.totalPoints.toFixed(2)}</b></td></tr>
           </tbody>
         </table></div>
         <div class="moyenne-box">

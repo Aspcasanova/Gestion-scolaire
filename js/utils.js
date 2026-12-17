@@ -134,11 +134,37 @@
     DB.save();
   }
 
-  function subjectAverage(studentId, subjectId, term) {
-    const rows = DB.load().grades.filter(
+  /* Cycle : Collège/Lycée (7e-9e année et plus) -> note de trimestre (composition)
+     calculée à part, moyenne = (note de classe + note de trimestre) / 2.
+     Primaire/Préscolaire -> composition intégrée à la note de classe (coef. 2). */
+  function classCycle(classId) {
+    const c = classById(classId);
+    return c && (c.level === 'Collège' || c.level === 'Lycée') ? 'college' : 'primaire';
+  }
+
+  function subjectAverageParts(studentId, subjectId, term) {
+    const d = DB.load();
+    const rows = d.grades.filter(
       (g) => g.studentId === studentId && g.subjectId === subjectId && Number(g.term) === Number(term)
     );
+    if (!rows.length) return null;
+    const round = (v) => Math.round(v * 100) / 100;
     const counted = countedTypes(subjectId, term);
+    const st = studentById(studentId);
+
+    if (st && classCycle(st.classId) === 'college') {
+      const classRows = rows.filter((g) => g.type !== 'composition' && counted.includes(g.type));
+      const compo = rows.find((g) => g.type === 'composition');
+      const classAvg = classRows.length
+        ? classRows.reduce((a, g) => a + (Number(g.value) || 0), 0) / classRows.length
+        : null;
+      const termAvg = compo !== undefined ? Number(compo.value) || 0 : null;
+      const avg = classAvg !== null && termAvg !== null ? (classAvg + termAvg) / 2
+        : classAvg !== null ? classAvg
+        : termAvg;
+      return { classAvg, termAvg, avg: avg !== null ? round(avg) : null };
+    }
+
     const used = rows.filter((g) => counted.includes(g.type));
     if (!used.length) return null;
     let sum = 0, w = 0;
@@ -147,14 +173,26 @@
       sum += (Number(g.value) || 0) * wi;
       w += wi;
     });
-    return w ? Math.round((sum / w) * 100) / 100 : null;
+    return { classAvg: null, termAvg: null, avg: w ? round(sum / w) : null };
+  }
+
+  function subjectAverage(studentId, subjectId, term) {
+    const p = subjectAverageParts(studentId, subjectId, term);
+    return p ? p.avg : null;
   }
 
   function termReport(studentId, term) {
     const st = studentById(studentId);
+    const college = st && classCycle(st.classId) === 'college';
     const rows = DB.load().subjects.map((sub) => {
-      const avg = subjectAverage(studentId, sub.id, term);
-      return { subject: sub, avg, points: avg === null ? null : avg * sub.coefficient };
+      const parts = subjectAverageParts(studentId, sub.id, term);
+      const avg = parts ? parts.avg : null;
+      return {
+        subject: sub, avg,
+        classAvg: college && parts ? parts.classAvg : null,
+        termAvg: college && parts ? parts.termAvg : null,
+        points: avg === null ? null : avg * sub.coefficient
+      };
     });
     const done = rows.filter((r) => r.avg !== null);
     const totalCoef = done.reduce((a, r) => a + r.subject.coefficient, 0);
@@ -405,7 +443,8 @@
   window.U = {
     fcfa, esc, fmtDate, todayISO, initials, el, openModal, closeModal, toast, confirmDialog,
     fieldHTML, selectOptions, classById, studentById, subjectById, teacherById,
-    studentName, studentsOfClass, subjectAverage, termReport, mention, classRanking,
+    studentName, studentsOfClass, subjectAverage, subjectAverageParts, termReport, mention, classRanking,
+    classCycle,
     countedTypes, setCountedTypes, gradeConfigKey,
     evalsFor, addEval, removeEval, renameEval,
     expectedForStudent, paidForStudent, monthKey, barcode39, attendanceInPeriod,
