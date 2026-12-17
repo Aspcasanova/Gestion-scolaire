@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gestion-scolaire-v5';
+const CACHE_NAME = 'gestion-scolaire-v6';
 const ASSETS = [
   './',
   './index.html',
@@ -21,6 +21,7 @@ const ASSETS = [
   './js/views/timetable.js',
   './js/views/idcards.js',
   './js/views/settings.js',
+  './js/views/etablissements.js',
   './icons/icon.svg',
   './icons/icon-192.png',
   './icons/icon-512.png'

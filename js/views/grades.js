@@ -133,7 +133,7 @@
         <div class="card">
           <h3>Saisie des notes</h3>
           <div class="form-grid">
-            ${U.fieldHTML('Classe', `<select name="gclass">${U.selectOptions(d.classes, 'id', (c) => c.name)}</select>`)}
+            ${U.fieldHTML('Classe', `<select name="gclass">${U.selectOptions(U.allowedClasses(), 'id', (c) => c.name)}</select>`)}
             ${U.fieldHTML('Matière', `<select name="gsubject">${U.selectOptions(d.subjects, 'id', (s) => s.name)}</select>`)}
             ${U.fieldHTML('Trimestre', `<select name="gterm">${d.settings.terms.map((t, i) => `<option value="${i + 1}">${U.esc(t)}</option>`).join('')}</select>`)}
           </div>
@@ -142,7 +142,7 @@
         <div class="card">
           <h3>Consulter un bulletin</h3>
           <div class="form-grid">
-            ${U.fieldHTML('Classe', `<select name="bclass">${U.selectOptions(d.classes, 'id', (c) => c.name)}</select>`)}
+            ${U.fieldHTML('Classe', `<select name="bclass">${U.selectOptions(U.allowedClasses(), 'id', (c) => c.name)}</select>`)}
             ${U.fieldHTML('Trimestre', `<select name="bterm">${d.settings.terms.map((t, i) => `<option value="${i + 1}">${U.esc(t)}</option>`).join('')}</select>`)}
           </div>
           <div id="bulletin-students" style="margin-top:12px"></div>
@@ -150,7 +150,7 @@
         <div class="card">
           <h3>Note de conduite (sur 10)</h3>
           <div class="form-grid">
-            ${U.fieldHTML('Classe', `<select name="cclass">${U.selectOptions(d.classes, 'id', (c) => c.name)}</select>`)}
+            ${U.fieldHTML('Classe', `<select name="cclass">${U.selectOptions(U.allowedClasses(), 'id', (c) => c.name)}</select>`)}
             ${U.fieldHTML('Trimestre', `<select name="cterm">${d.settings.terms.map((t, i) => `<option value="${i + 1}">${U.esc(t)}</option>`).join('')}</select>`)}
           </div>
           <div id="conduct-list" style="margin-top:12px"></div>

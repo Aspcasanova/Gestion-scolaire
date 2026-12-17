@@ -187,6 +187,17 @@
     ];
   }
 
+  /* ---------- Cloisonnement : classes visibles selon le rôle ---------- */
+  function allowedClasses() {
+    const d = DB.load();
+    const user = window.App ? App.currentUser() : null;
+    if (user && user.role === 'enseignant' && user.linkId) {
+      const ids = [...new Set(d.timetable.filter((t) => t.teacherId === user.linkId).map((t) => t.classId))];
+      if (ids.length) return d.classes.filter((c) => ids.includes(c.id));
+    }
+    return d.classes;
+  }
+
   /* ---------- DOM helpers ---------- */
   function el(html) {
     const t = document.createElement('template');
@@ -242,6 +253,6 @@
     studentName, studentsOfClass, subjectAverage, termReport, mention, classRanking,
     expectedForStudent, paidForStudent, monthKey, barcode39, attendanceInPeriod,
     conductFor, termPeriod, receiptsTotal, salariesTotal, treasuryBalance,
-    staffById, allStaff, NOTE_TYPES
+    staffById, allStaff, allowedClasses, NOTE_TYPES
   };
 })();

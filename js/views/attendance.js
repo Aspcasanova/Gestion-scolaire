@@ -29,7 +29,7 @@
           </div>
         </div>
         <div class="filters">
-          <select name="fclass">${U.selectOptions(d.classes, 'id', (c) => c.name, classId)}</select>
+          <select name="fclass">${U.selectOptions(U.allowedClasses(), 'id', (c) => c.name, classId)}</select>
           <input type="date" name="date" value="${U.esc(date)}" max="${U.todayISO()}">
         </div>
         ${students.length ? `

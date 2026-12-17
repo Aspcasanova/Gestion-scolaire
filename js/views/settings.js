@@ -42,17 +42,27 @@
         </div>
 
         <div class="card">
-          <h3>👤 Utilisateurs (${db.users.length})</h3>
+          <h3>👤 Utilisateurs (${DB.users().length} sur la plateforme)</h3>
+          <p style="font-size:12.5px;color:var(--muted);margin-bottom:12px">
+            Vous gérez les accès de vos établissements. Un directeur peut être rattaché à plusieurs écoles.
+          </p>
           <div class="table-wrap" style="box-shadow:none"><table>
-            <thead><tr><th>Nom</th><th>Identifiant</th><th>Rôle</th><th></th></tr></thead>
+            <thead><tr><th>Nom</th><th>Identifiant</th><th>Rôle</th><th>Établissements</th><th></th></tr></thead>
             <tbody>
-              ${db.users.map((u) => `<tr>
+              ${DB.users().filter((u) => {
+                const me = App.currentUser();
+                if (me.role === 'promoteur') return true;
+                return (u.schoolIds || []).some((id) => (me.schoolIds || []).includes(id));
+              }).map((u) => `<tr>
                 <td><b>${U.esc(u.name)}</b></td>
-                <td>${U.esc(u.username)}</td>
-                <td><span class="badge ${u.role === 'admin' ? 'info' : 'muted'}">${U.esc(u.role)}</span></td>
+                <td>@${U.esc(u.username)}</td>
+                <td><span class="badge ${u.role === 'promoteur' ? 'warn' : u.role === 'directeur' ? 'info' : 'muted'}">${U.esc(App.ROLE_LABELS[u.role] || u.role)}</span></td>
+                <td style="white-space:normal;max-width:260px">${(u.schoolIds || []).length
+                  ? (u.schoolIds || []).map((id) => U.esc(App.schoolName(id))).join(', ')
+                  : '<span class="badge warn">Toutes (plateforme)</span>'}</td>
                 <td><div class="actions-cell">
-                  <button class="btn small secondary" data-uedit="${u.id}">✏️</button>
-                  ${db.users.length > 1 ? `<button class="btn small danger" data-udel="${u.id}">🗑️</button>` : ''}
+                  ${u.role !== 'promoteur' ? `<button class="btn small secondary" data-uedit="${u.id}">✏️</button>
+                  <button class="btn small danger" data-udel="${u.id}">🗑️</button>` : ''}
                 </div></td>
               </tr>`).join('')}
             </tbody>
@@ -103,6 +113,12 @@
       });
 
       function userForm(u) {
+        const me = App.currentUser();
+        const mySchools = DB.allowedSchools(me);
+        const roleOptions = me.role === 'promoteur'
+          ? [['directeur', 'Directeur (peut gérer plusieurs écoles)'], ['comptable', 'Comptable / Secrétaire'], ['enseignant', 'Enseignant'], ['surveillant', 'Surveillant']]
+          : [['comptable', 'Comptable / Secrétaire'], ['enseignant', 'Enseignant'], ['surveillant', 'Surveillant']];
+        const teachers = DB.load().teachers;
         const box = U.el(`<div>
           <form>
             <div class="form-grid">
@@ -110,9 +126,20 @@
               ${U.fieldHTML('Identifiant *', `<input name="username" required value="${U.esc(u && u.username)}">`)}
               ${U.fieldHTML('Mot de passe *', `<input name="pass" required value="${U.esc(u && u.pass)}">`)}
               ${U.fieldHTML('Rôle', `<select name="role">
-                  <option value="admin" ${u && u.role === 'admin' ? 'selected' : ''}>Administrateur (accès complet)</option>
-                  <option value="enseignant" ${u && u.role === 'enseignant' ? 'selected' : ''}>Enseignant (sans paiements ni paramètres)</option>
+                  ${roleOptions.map(([v, l]) => `<option value="${v}" ${u && u.role === v ? 'selected' : ''}>${l}</option>`).join('')}
                 </select>`)}
+              ${U.fieldHTML('Lier au profil enseignant (pour cloisonner ses classes)', `<select name="linkId">
+                  <option value="">— Aucun —</option>
+                  ${U.selectOptions(teachers, 'id', (t) => `${t.lastName} ${t.firstName}`, u && u.linkId)}
+                </select>`)}
+            </div>
+            <div class="field" style="margin-top:12px">
+              <label>Établissements autorisés</label>
+              <div style="display:flex;flex-direction:column;gap:6px">
+                ${mySchools.map((s) => `<label style="display:flex;align-items:center;gap:8px;font-size:14px">
+                  <input type="checkbox" name="school" value="${s.id}" ${u && (u.schoolIds || []).includes(s.id) ? 'checked' : ''}> 🏫 ${U.esc(App.schoolName(s.id))}
+                </label>`).join('')}
+              </div>
             </div>
             <div class="form-actions">
               <button class="btn" type="submit">Enregistrer</button>
@@ -123,15 +150,18 @@
         box.querySelector('[data-cancel]').onclick = U.closeModal;
         box.querySelector('form').addEventListener('submit', (e) => {
           e.preventDefault();
-          const data = Object.fromEntries(new FormData(e.target).entries());
-          const users = DB.load().users;
-          if (users.some((x) => x.username === data.username && (!u || x.id !== u.id))) {
+          const fd = new FormData(e.target);
+          const data = Object.fromEntries(fd.entries());
+          const schoolIds = fd.getAll('school');
+          if (!schoolIds.length) { U.toast('Sélectionnez au moins un établissement', 'error'); return; }
+          if (DB.users().some((x) => x.username === data.username && (!u || x.id !== u.id))) {
             U.toast('Cet identifiant existe déjà', 'error');
             return;
           }
-          if (u) { Object.assign(u, data); U.toast('Utilisateur mis à jour', 'success'); }
-          else { users.push({ id: DB.uid('u'), ...data }); U.toast('Utilisateur ajouté', 'success'); }
-          DB.save();
+          const record = { name: data.name, username: data.username, pass: data.pass, role: data.role, schoolIds, linkId: data.linkId || null };
+          if (u) { Object.assign(u, record); U.toast('Utilisateur mis à jour', 'success'); }
+          else { DB.createUser(record); U.toast('Utilisateur ajouté', 'success'); }
+          DB.savePlatform();
           U.closeModal();
           render();
         });
@@ -140,14 +170,14 @@
 
       view.querySelector('#btn-add-user').onclick = () => userForm(null);
       view.querySelectorAll('[data-uedit]').forEach((b) => {
-        b.onclick = () => userForm(db.users.find((u) => u.id === b.dataset.uedit));
+        b.onclick = () => userForm(DB.users().find((u) => u.id === b.dataset.uedit));
       });
       view.querySelectorAll('[data-udel]').forEach((b) => {
         b.onclick = () => {
-          const u = db.users.find((x) => x.id === b.dataset.udel);
-          U.confirmDialog(`Supprimer l'utilisateur ${u.name} ?`, () => {
-            db.users = db.users.filter((x) => x.id !== u.id);
-            DB.save();
+          const u = DB.users().find((x) => x.id === b.dataset.udel);
+          U.confirmDialog(`Supprimer l'utilisateur ${u.name} (@${u.username}) ?`, () => {
+            DB.users().splice(DB.users().indexOf(u), 1);
+            DB.savePlatform();
             U.toast('Utilisateur supprimé', 'success');
             render();
           });
@@ -186,12 +216,11 @@
 
       view.querySelector('#btn-reset').onclick = () => {
         U.confirmDialog(
-          'Attention : toutes les données actuelles seront remplacées par le jeu de démonstration. Continuer ?',
+          'Attention : toutes les données actuelles seront remplacées par le jeu de démonstration et vous serez déconnecté. Continuer ?',
           () => {
             DB.reset();
-            U.toast('Données réinitialisées', 'success');
-            App.renderApp();
-            App.navigate('parametres');
+            location.hash = '';
+            location.reload();
           });
       };
     }

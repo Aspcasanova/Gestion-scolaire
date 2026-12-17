@@ -62,7 +62,7 @@
           </div>
         </div>
         <div class="filters">
-          <select name="fclass">${U.selectOptions(d.classes, 'id', (c) => c.name, classId)}</select>
+          <select name="fclass">${U.selectOptions(U.allowedClasses(), 'id', (c) => c.name, classId)}</select>
         </div>
         ${classId && slots.length ? `
         <div class="card timetable">

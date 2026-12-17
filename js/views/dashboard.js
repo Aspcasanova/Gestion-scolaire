@@ -6,6 +6,8 @@
 
   Views.dashboard = function (view) {
     const d = DB.load();
+    const user = App.currentUser();
+    const isFinance = App.FINANCE.includes(user.role);
     const month = U.todayISO().slice(0, 7);
     const activeStudents = d.students.filter((s) => s.status !== 'radié');
     const monthRevenue = d.payments
@@ -52,15 +54,17 @@
 
       <div class="grid-stats">
         <div class="stat"><div class="ico green">🧑‍🎓</div><div><div class="val" data-count="${activeStudents.length}">0</div><div class="lbl">Élèves inscrits</div></div></div>
-        <div class="stat"><div class="ico gold">💰</div><div><div class="val" data-count="${monthRevenue}" data-suffix=" F">0</div><div class="lbl">Recettes du mois</div></div></div>
-        <div class="stat"><div class="ico blue">🏦</div><div><div class="val" data-count="${U.treasuryBalance()}" data-suffix=" F">0</div><div class="lbl">Solde trésorerie</div></div></div>
+        ${isFinance ? `<div class="stat"><div class="ico gold">💰</div><div><div class="val" data-count="${monthRevenue}" data-suffix=" F">0</div><div class="lbl">Recettes du mois</div></div></div>
+        <div class="stat"><div class="ico blue">🏦</div><div><div class="val" data-count="${U.treasuryBalance()}" data-suffix=" F">0</div><div class="lbl">Solde trésorerie</div></div></div>` : `
+        <div class="stat"><div class="ico blue">👨‍🏫</div><div><div class="val" data-count="${d.teachers.length + d.staff.length}">0</div><div class="lbl">Personnel</div></div></div>`}
         <div class="stat"><div class="ico red">⚠️</div><div><div class="val" data-count="${attCounts.absent}">0</div><div class="lbl">Absents aujourd'hui</div></div></div>
       </div>
 
+      ${isFinance ? `
       <div class="card chart-card">
         <h3>📈 Recettes des 6 derniers mois</h3>
         ${Charts.area({ labels: monthLabels, values: monthValues, color: '#0b7a3e', format: Charts.fcfaShort })}
-      </div>
+      </div>` : ''}
 
       <div class="chart-duo">
         <div class="card chart-card">
@@ -85,6 +89,7 @@
         </div>
       </div>
 
+      ${isFinance ? `
       <div class="card">
         <h3>🏦 Trésorerie & recouvrement (${recovery}%)</h3>
         <div class="moyenne-box">
@@ -115,7 +120,7 @@
               }).join('')}
             </tbody>
           </table></div>` : `<div class="empty"><div class="ico">💳</div>Aucun paiement enregistré.</div>`}
-      </div>`;
+      </div>` : ''}`;
 
     Charts.animateCounters(view);
   };
