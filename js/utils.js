@@ -343,7 +343,13 @@
 
   function allStaff() {
     const db = DB.load();
+    const sess = DB.getSession();
+    const active = sess ? sess.activeSchoolId : null;
+    const directors = (DB.users() || [])
+      .filter((u) => u.role === 'directeur' && (u.schoolIds || []).includes(active))
+      .map((u) => ({ type: 'directeur', id: u.id, name: u.name, position: 'Directeur', salary: Number(u.salary) || 0 }));
     return [
+      ...directors,
       ...db.teachers.map((t) => ({ type: 'enseignant', id: t.id, name: `${t.lastName || ''} ${t.firstName || ''}`.trim(), position: t.specialty || 'Enseignant', salary: Number(t.salary) || 0 })),
       ...db.staff.map((p) => ({ type: 'personnel', id: p.id, name: `${p.lastName || ''} ${p.firstName || ''}`.trim(), position: p.position || 'Personnel', salary: Number(p.salary) || 0 }))
     ];

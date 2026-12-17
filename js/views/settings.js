@@ -127,6 +127,7 @@
               ${U.fieldHTML('Identifiant *', `<input name="username" required value="${U.esc(u && u.username)}">`)}
               ${U.fieldHTML(u ? 'Mot de passe (vide = inchangé)' : 'Mot de passe (vide = invitation WhatsApp)', `<input name="pass" type="text" placeholder="${u ? '••••••' : 'Laisser vide → invitation WhatsApp'}" value="${u ? U.esc(u.pass || '') : ''}">`)}
               ${U.fieldHTML('Numéro WhatsApp (pour l\'invitation)', `<input name="phone" type="tel" placeholder="ex. 76 00 00 00 ou 223 76 00 00 00" value="${U.esc(u && u.phone || '')}">`)}
+              ${U.fieldHTML('Salaire mensuel (FCFA) — pour le rôle Directeur', `<input name="salary" type="number" min="0" step="5000" placeholder="ex. 250000" value="${u && u.salary ? u.salary : ''}">`)}
               ${U.fieldHTML('Rôle', `<select name="role">
                   ${roleOptions.map(([v, l]) => `<option value="${v}" ${u && u.role === v ? 'selected' : ''}>${l}</option>`).join('')}
                 </select>`)}
@@ -174,6 +175,7 @@
             name: data.name, username: data.username,
             pass: u ? (data.pass || u.pass) : (data.pass || ''),
             phone: (data.phone || '').trim(),
+            salary: Number(data.salary) || 0,
             role: data.role, schoolIds, linkId: data.linkId || null
           };
           if (setupCode) record.setupCode = setupCode;

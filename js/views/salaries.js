@@ -80,7 +80,7 @@
           <tbody>
             <tr><td>Bénéficiaire</td><td><b>${U.esc(s.personName)}</b></td></tr>
             <tr><td>Fonction</td><td>${U.esc(s.position || '—')}</td></tr>
-            <tr><td>Type</td><td>${s.personType === 'enseignant' ? 'Enseignant' : 'Personnel'}</td></tr>
+            <tr><td>Type</td><td>${s.personType === 'enseignant' ? 'Enseignant' : s.personType === 'directeur' ? 'Directeur' : 'Personnel'}</td></tr>
             <tr><td>Mois concerné</td><td>${U.esc(s.month)}</td></tr>
             <tr><td>Date de paiement</td><td>${U.fmtDate(s.date)}</td></tr>
             <tr><td>Mode</td><td>${U.esc(s.method || '—')}</td></tr>
@@ -145,7 +145,7 @@
                 const settled = p.salary > 0 && paid >= p.salary;
                 return `<tr>
                   <td><b>${U.esc(p.name)}</b></td>
-                  <td><span class="badge ${p.type === 'enseignant' ? 'info' : 'muted'}">${p.type === 'enseignant' ? 'Enseignant' : 'Personnel'}</span></td>
+                  <td><span class="badge ${p.type === 'enseignant' ? 'info' : p.type === 'directeur' ? 'gold' : 'muted'}">${p.type === 'enseignant' ? 'Enseignant' : p.type === 'directeur' ? 'Directeur' : 'Personnel'}</span></td>
                   <td>${U.esc(p.position)}</td>
                   <td>${U.fcfa(p.salary)}</td>
                   <td>${settled
