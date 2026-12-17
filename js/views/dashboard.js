@@ -46,6 +46,14 @@
       .sort((a, b) => (b.date || '').localeCompare(a.date || ''))
       .slice(0, 6);
 
+    const isTeacher = user.role === 'enseignant';
+    const myClasses = isTeacher ? U.allowedClasses() : [];
+    const quickNav = (view2) => {
+      view2.querySelectorAll('[data-nav]').forEach((b) => {
+        b.addEventListener('click', () => { location.hash = '#/' + b.dataset.nav; });
+      });
+    };
+
     view.innerHTML = `
       <div class="page-head">
         <h2>Tableau de bord</h2>
@@ -59,6 +67,34 @@
         <div class="stat"><div class="ico blue">👨‍🏫</div><div><div class="val" data-count="${d.teachers.length + d.staff.length}">0</div><div class="lbl">Personnel</div></div></div>`}
         <div class="stat"><div class="ico red">⚠️</div><div><div class="val" data-count="${attCounts.absent}">0</div><div class="lbl">Absents aujourd'hui</div></div></div>
       </div>
+
+      ${isTeacher ? `
+      <div class="card">
+        <h3>⚡ Accès rapides</h3>
+        <div style="display:flex;flex-wrap:wrap;gap:10px">
+          <button class="btn" data-nav="notes">📝 Créer & gérer les notes</button>
+          <button class="btn secondary" data-nav="presences">✅ Faire l'appel</button>
+          <button class="btn secondary" data-nav="emploi">🕐 Emploi du temps</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>🏫 Mes classes</h3>
+        ${myClasses.length ? `
+        <div class="table-wrap" style="box-shadow:none"><table>
+          <thead><tr><th>Classe</th><th>Élèves</th><th style="white-space:nowrap">Actions</th></tr></thead>
+          <tbody>
+            ${myClasses.map((c) => `<tr>
+              <td><b>${U.esc(c.name)}</b></td>
+              <td>${U.studentsOfClass(c.id).length}</td>
+              <td style="white-space:nowrap">
+                <button class="btn small" data-nav="notes">📝 Notes</button>
+                <button class="btn secondary small" data-nav="presences">✅ Appel</button>
+              </td>
+            </tr>`).join('')}
+          </tbody>
+        </table></div>` : `<div class="empty"><div class="ico">🏫</div>Aucune classe ne vous est encore attribuée via l'emploi du temps.</div>`}
+      </div>` : ''}
 
       ${isFinance ? `
       <div class="card chart-card">
@@ -123,5 +159,6 @@
       </div>` : ''}`;
 
     Charts.animateCounters(view);
+    quickNav(view);
   };
 })();
