@@ -165,6 +165,13 @@
     if (s) { s.status = status; savePlatform(); }
   }
 
+  /* Révoquer les accès : toutes les sessions ouvertes avant cette date sont invalidées */
+  function revokeSchoolAccess(id) {
+    const p = loadPlatform();
+    const s = p.schools.find((x) => x.id === id);
+    if (s) { s.accessRevokedAt = Date.now(); savePlatform(); }
+  }
+
   function deleteSchool(id) {
     const p = loadPlatform();
     p.schools = p.schools.filter((s) => s.id !== id);
@@ -224,7 +231,11 @@
     const sess = {
       username: user.username, role: user.role, name: user.name,
       schoolIds: user.schoolIds || [], linkId: user.linkId || null,
-      activeSchoolId: activeSchoolIdArg || null
+      activeSchoolId: activeSchoolIdArg || null,
+      /* Session unique : un seul jeton actif par compte ; ouvrir une session
+         ailleurs invalide les sessions précédentes. */
+      token: 'tk-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8),
+      issuedAt: Date.now()
     };
     localStorage.setItem(SESSION_KEY, JSON.stringify(sess));
     activeId = null; activeCache = null;
@@ -373,7 +384,7 @@
 
   window.DB = {
     ROLES, load, save, loadSchool, savePlatform, platform: loadPlatform,
-    createSchool, setSchoolStatus, deleteSchool, schools, allowedSchools, setActiveSchool,
+    createSchool, setSchoolStatus, revokeSchoolAccess, deleteSchool, schools, allowedSchools, setActiveSchool,
     users, createUser, activateUser, getSession, setSession,
     nextStudentMatricule, nextReceiptNo, nextSalaryReceiptNo, uid,
     reset: () => {

@@ -159,6 +159,7 @@
               <button class="btn small ${s.status === 'active' ? 'danger' : 'gold'}" data-toggle="${s.id}">
                 ${s.status === 'active' ? '⏸️ Suspendre' : '▶️ Réactiver'}
               </button>
+              <button class="btn small danger" data-revoke="${s.id}" title="Déconnecte immédiatement toutes les sessions de cet établissement">🚫 Révoquer les accès</button>
               ${schools.length > 1 ? `<button class="btn small danger" data-del="${s.id}">🗑️ Supprimer</button>` : ''}
             </div>
           </div>`;
@@ -191,6 +192,18 @@
             () => {
               DB.setSchoolStatus(s.id, target);
               U.toast('Établissement ' + (target === 'active' ? 'réactivé' : 'suspendu'), 'success');
+              render();
+            });
+        };
+      });
+      view.querySelectorAll('[data-revoke]').forEach((b) => {
+        b.onclick = () => {
+          const s = DB.schools().find((x) => x.id === b.dataset.revoke);
+          U.confirmDialog(
+            `🚫 Révoquer tous les accès de « ${App.schoolName(s.id)} » ?\nToutes les sessions ouvertes seront déconnectées immédiatement ; chaque utilisateur devra se reconnecter. Les données sont conservées.`,
+            () => {
+              DB.revokeSchoolAccess(s.id);
+              U.toast('Accès révoqués : toutes les sessions de cet établissement sont déconnectées', 'success');
               render();
             });
         };

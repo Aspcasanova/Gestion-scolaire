@@ -6,6 +6,10 @@
   const FINANCE = ['promoteur', 'directeur', 'comptable'];
   const DIRECTION = ['promoteur', 'directeur'];
 
+  /* Session unique : jeton de la session ouverte dans cette fenêtre */
+  let mySessionToken = null;
+  let watcherStarted = false;
+
   const ROUTES = {
     'dashboard': { title: 'Tableau de bord', ico: '📊', render: () => Views.dashboard, roles: ALL },
     'eleves': { title: 'Élèves', ico: '🧑‍🎓', render: () => Views.students, roles: ALL },
@@ -89,9 +93,44 @@
       return;
     }
     DB.setSession(user, allowed[0].id);
+    const sess = DB.getSession();
+    mySessionToken = sess ? sess.token : null;
+    startSessionWatcher();
     U.toast(`Bienvenue, ${user.name} !`, 'success');
     renderApp();
     navigate('dashboard');
+  }
+
+  /* Une seule connexion par compte : si la session locale n'est plus la session
+     active (autre connexion) ou si le promoteur a révoqué les accès, déconnexion. */
+  function startSessionWatcher() {
+    if (watcherStarted) return;
+    watcherStarted = true;
+    setInterval(checkSessionAlive, 15000);
+    window.addEventListener('storage', (e) => {
+      if (e.key === null || String(e.key).startsWith('gs_')) checkSessionAlive();
+    });
+  }
+
+  function checkSessionAlive() {
+    if (!mySessionToken || !DB.getSession()) return;
+    const sess = DB.getSession();
+    if (sess.token !== mySessionToken) {
+      forceLogout('Session fermée : ce compte vient d\'être connecté ailleurs. Une seule connexion est autorisée.');
+      return;
+    }
+    const revoked = (sess.schoolIds || []).some((id) => {
+      const s = DB.schools().find((x) => x.id === id);
+      return s && s.accessRevokedAt && s.accessRevokedAt > (sess.issuedAt || 0);
+    });
+    if (revoked) forceLogout('Vos accès ont été révoqués par le promoteur. Contactez-le pour les réactiver.');
+  }
+
+  function forceLogout(msg) {
+    mySessionToken = null;
+    DB.setSession(null);
+    U.toast(msg, 'error');
+    renderLogin();
   }
 
   /* Première connexion : l'utilisateur définit son mot de passe avec le code reçu par WhatsApp */
@@ -136,6 +175,7 @@
   }
 
   function logout() {
+    mySessionToken = null;
     DB.setSession(null);
     location.hash = '';
     renderLogin();
@@ -146,6 +186,10 @@
     const d = DB.load();
     const user = currentUser();
     const allowed = allowedSchools();
+    if (!mySessionToken) {
+      const sess = DB.getSession();
+      if (sess) { mySessionToken = sess.token; startSessionWatcher(); }
+    }
 
     const navItems = Object.entries(ROUTES)
       .filter(([, r]) => r.roles.includes(user.role))
