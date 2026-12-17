@@ -1,0 +1,203 @@
+/* Vue : Paiements (scolarité en FCFA, reçus, suivi des impayés) */
+(function () {
+  'use strict';
+
+  window.Views = window.Views || {};
+
+  const PAY_TYPES = [
+    ['scolarite', 'Scolarité'],
+    ['inscription', 'Inscription'],
+    ['cantine', 'Cantine'],
+    ['transport', 'Transport'],
+    ['uniforme', 'Uniforme'],
+    ['autre', 'Autre']
+  ];
+
+  function paymentForm(onDone) {
+    const d = DB.load();
+    const box = U.el(`<div>
+      <form>
+        <div class="form-grid">
+          ${U.fieldHTML('Élève *', `<select name="studentId" required>
+              ${[...d.students].sort((a, b) => U.studentName(a).localeCompare(U.studentName(b), 'fr'))
+                .map((s) => `<option value="${s.id}">${U.esc(U.studentName(s))} — ${U.esc((U.classById(s.classId) || {}).name || '')}</option>`).join('')}
+            </select>`)}
+          ${U.fieldHTML('Type *', `<select name="type">${PAY_TYPES.map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}</select>`)}
+          ${U.fieldHTML('Trimestre', `<select name="term">${d.settings.terms.map((t, i) => `<option value="${i + 1}">${U.esc(t)}</option>`).join('')}</select>`)}
+          ${U.fieldHTML('Montant (FCFA) *', `<input name="amount" type="number" min="0" step="100" required placeholder="45000">`)}
+          ${U.fieldHTML('Date *', `<input name="date" type="date" required value="${U.todayISO()}">`)}
+          ${U.fieldHTML('Mode de paiement', `<select name="method">
+              ${['espèces', 'Orange Money', 'Moov Money', 'Wave', 'chèque', 'virement'].map((m) => `<option>${m}</option>`).join('')}
+            </select>`)}
+        </div>
+        ${U.fieldHTML('Note', `<textarea name="note" rows="2" placeholder="Mensualité de décembre, reste 20 000 FCFA…"></textarea>`)}
+        <div class="form-actions">
+          <button class="btn" type="submit">💵 Encaisser & imprimer le reçu</button>
+          <button class="btn secondary" type="button" data-cancel>Annuler</button>
+        </div>
+      </form>
+    </div>`);
+    box.querySelector('[data-cancel]').onclick = U.closeModal;
+    box.querySelector('form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const data = Object.fromEntries(new FormData(e.target).entries());
+      data.amount = Number(data.amount);
+      data.term = Number(data.term);
+      data.receiptNo = DB.nextReceiptNo();
+      const db = DB.load();
+      db.payments.push({ id: DB.uid('p'), ...data });
+      DB.save();
+      U.toast(`Paiement de ${U.fcfa(data.amount)} encaissé (reçu ${data.receiptNo})`, 'success');
+      U.closeModal();
+      onDone();
+      printReceipt(db.payments[db.payments.length - 1].id, onDone);
+    });
+    U.openModal('Encaisser un paiement', box);
+  }
+
+  function printReceipt(paymentId, backFn) {
+    const p = DB.load().payments.find((x) => x.id === paymentId);
+    if (!p) return;
+    const st = U.studentById(p.studentId);
+    const d = DB.load();
+    const typeLabel = (PAY_TYPES.find(([v]) => v === p.type) || [null, p.type])[1];
+
+    const view = document.getElementById('view');
+    view.innerHTML = `
+      <div class="page-head no-print">
+        <h2>Reçu ${U.esc(p.receiptNo)}</h2>
+        <div class="actions">
+          <button class="btn secondary" data-back>← Retour</button>
+          <button class="btn" data-print>🖨️ Imprimer</button>
+        </div>
+      </div>
+      <div class="card bulletin" style="max-width:480px">
+        <div class="bulletin-head">
+          <div class="school" style="font-size:15px">${U.esc(d.settings.schoolName)}</div>
+          <div class="meta">${U.esc(d.settings.address)} — Tél : ${U.esc(d.settings.phone)}</div>
+        </div>
+        <h4 style="text-align:center">REÇU DE PAIEMENT N° ${U.esc(p.receiptNo)}</h4>
+        <div class="table-wrap" style="box-shadow:none"><table>
+          <tbody>
+            <tr><td>Élève</td><td><b>${U.esc(U.studentName(st))}</b></td></tr>
+            <tr><td>Matricule</td><td>${U.esc(st ? st.matricule : '—')}</td></tr>
+            <tr><td>Classe</td><td>${U.esc((U.classById(st ? st.classId : null) || {}).name || '—')}</td></tr>
+            <tr><td>Objet</td><td>${U.esc(typeLabel)}</td></tr>
+            <tr><td>Période</td><td>${U.esc(d.settings.terms[p.term - 1] || '—')}</td></tr>
+            <tr><td>Date</td><td>${U.fmtDate(p.date)}</td></tr>
+            <tr><td>Mode</td><td>${U.esc(p.method || '—')}</td></tr>
+            <tr><td><b>Montant payé</b></td><td><b style="font-size:16px">${U.fcfa(p.amount)}</b></td></tr>
+          </tbody>
+        </table></div>
+        ${p.note ? `<p style="margin-top:10px;font-size:12.5px;color:var(--muted)">${U.esc(p.note)}</p>` : ''}
+        <p style="margin-top:14px;font-size:12px;color:var(--muted);text-align:right">Le comptable — ${U.fmtDate(U.todayISO())}</p>
+      </div>`;
+    view.querySelector('[data-back]').onclick = backFn;
+    view.querySelector('[data-print]').onclick = () => window.print();
+  }
+
+  Views.payments = function (view) {
+    const d = DB.load();
+
+    function render() {
+      const classFilter = (view.querySelector('[name=fclass]') || {}).value || '';
+      const onlyUnpaid = (view.querySelector('[name=funpaid]') || {}).checked || false;
+      const monthFilter = (view.querySelector('[name=fmonth]') || {}).value || '';
+
+      const rows = [...d.payments]
+        .filter((p) => !monthFilter || U.monthKey(p.date) === monthFilter)
+        .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+      const shown = rows.filter((p) => {
+        if (classFilter) {
+          const st = U.studentById(p.studentId);
+          if (!st || st.classId !== classFilter) return false;
+        }
+        return true;
+      });
+      const total = shown.reduce((a, p) => a + (Number(p.amount) || 0), 0);
+
+      let debtors = d.students.filter((s) => s.status !== 'radié')
+        .map((s) => ({ s, balance: U.expectedForStudent(s) - U.paidForStudent(s.id) }))
+        .filter((r) => r.balance > 0)
+        .sort((a, b) => b.balance - a.balance);
+      if (classFilter) debtors = debtors.filter((r) => r.s.classId === classFilter);
+
+      view.innerHTML = `
+        <div class="page-head">
+          <h2>Paiements</h2>
+          <div class="actions"><button class="btn" id="btn-add">＋ Encaisser un paiement</button></div>
+        </div>
+
+        <div class="grid-stats">
+          <div class="stat"><div class="ico green">💰</div><div><div class="val" style="font-size:15px">${U.fcfa(total)}</div><div class="lbl">${shown.length} paiement(s) affiché(s)</div></div></div>
+          <div class="stat"><div class="ico red">⚠️</div><div><div class="val">${debtors.length}</div><div class="lbl">Élèves avec solde impayé</div></div></div>
+          <div class="stat"><div class="ico red">💸</div><div><div class="val" style="font-size:15px">${U.fcfa(debtors.reduce((a, r) => a + r.balance, 0))}</div><div class="lbl">Total impayé</div></div></div>
+        </div>
+
+        <div class="filters">
+          <select name="fclass"><option value="">Toutes les classes</option>${U.selectOptions(d.classes, 'id', (c) => c.name, classFilter)}</select>
+          <input type="month" name="fmonth" value="${U.esc(monthFilter)}">
+          <label style="display:flex;align-items:center;gap:6px;font-size:13px"><input type="checkbox" name="funpaid" ${onlyUnpaid ? 'checked' : ''}> Impayés uniquement</label>
+        </div>
+
+        ${shown.length ? `
+        <div class="table-wrap"><table>
+          <thead><tr><th>Reçu</th><th>Date</th><th>Élève</th><th>Type</th><th>Mode</th><th>Montant</th><th></th></tr></thead>
+          <tbody>
+            ${shown.map((p) => {
+              const st = U.studentById(p.studentId);
+              const typeLabel = (PAY_TYPES.find(([v]) => v === p.type) || [null, p.type])[1];
+              return `<tr>
+                <td>${U.esc(p.receiptNo || '—')}</td>
+                <td>${U.fmtDate(p.date)}</td>
+                <td><b>${U.esc(U.studentName(st))}</b></td>
+                <td><span class="badge info">${U.esc(typeLabel)}</span></td>
+                <td>${U.esc(p.method || '—')}</td>
+                <td style="font-weight:600">${U.fcfa(p.amount)}</td>
+                <td><div class="actions-cell">
+                  <button class="btn small secondary" data-receipt="${p.id}">🧾 Reçu</button>
+                  <button class="btn small danger" data-del="${p.id}">🗑️</button>
+                </div></td>
+              </tr>`;
+            }).join('')}
+          </tbody>
+        </table></div>` : `<div class="card empty"><div class="ico">💳</div><p>Aucun paiement pour ce filtre.</p></div>`}
+
+        <div class="page-head" style="margin-top:26px"><h2>Suivi des impayés</h2></div>
+        ${debtors.length ? `
+        <div class="table-wrap"><table>
+          <thead><tr><th>Élève</th><th>Classe</th><th>Téléphone tuteur</th><th>Solde dû</th></tr></thead>
+          <tbody>
+            ${debtors.map((r) => `<tr>
+              <td><b>${U.esc(U.studentName(r.s))}</b></td>
+              <td>${U.esc((U.classById(r.s.classId) || {}).name || '—')}</td>
+              <td>${U.esc(r.s.phone || '—')}</td>
+              <td><span class="badge danger">${U.fcfa(r.balance)}</span></td>
+            </tr>`).join('')}
+          </tbody>
+        </table></div>` : `<div class="card empty"><div class="ico">🎉</div><p>Tous les élèves sont à jour de paiement.</p></div>`}`;
+
+      view.querySelector('#btn-add').onclick = () => paymentForm(render);
+      view.querySelectorAll('[data-receipt]').forEach((b) => {
+        b.onclick = () => printReceipt(b.dataset.receipt, render);
+      });
+      view.querySelectorAll('[data-del]').forEach((b) => {
+        b.onclick = () => {
+          const p = d.payments.find((x) => x.id === b.dataset.del);
+          U.confirmDialog(`Supprimer le paiement de ${U.fcfa(p.amount)} (reçu ${p.receiptNo || '—'}) ?`, () => {
+            const db = DB.load();
+            db.payments = db.payments.filter((x) => x.id !== p.id);
+            DB.save();
+            U.toast('Paiement supprimé', 'success');
+            render();
+          });
+        };
+      });
+      view.querySelectorAll('.filters select, .filters input').forEach((f) => {
+        f.addEventListener('change', render);
+      });
+    }
+
+    render();
+  };
+})();
