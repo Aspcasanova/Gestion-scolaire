@@ -11,9 +11,13 @@
   }
 
   function start() {
+    const hash = location.hash.replace(/^#\/?/, '');
     if (DB.getSession()) {
       App.renderApp();
-      App.navigate(location.hash.replace(/^#\/?/, '') || 'dashboard');
+      App.navigate(hash || 'dashboard');
+    } else if (hash === 'admin' || hash === 'super') {
+      /* Portails accessibles sans session : #/admin, #/super */
+      App.navigate(hash);
     } else {
       App.renderLogin();
     }
