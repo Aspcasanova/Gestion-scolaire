@@ -4,15 +4,15 @@
 
   window.Views = window.Views || {};
 
-  const GRADE_COLS = {
-    interro1: ['interrogation1', 'interro1', 'interogation1', 'i1'],
-    interro2: ['interrogation2', 'interro2', 'interogation2', 'i2'],
-    interro3: ['interrogation3', 'interro3', 'interogation3', 'i3'],
-    interro4: ['interrogation4', 'interro4', 'interogation4', 'i4'],
-    devoir1: ['devoir1', 'devoire1', 'd1', 'devoir1sur20', 'devoirun'],
-    devoir2: ['devoir2', 'devoire2', 'd2', 'devoir2sur20', 'devoirdeux'],
-    composition: ['composition', 'compo', 'compositionsur20', 'examen']
-  };
+  const NOTE_HEADERS = [
+    { keys: ['interrogation1', 'interro1', 'interogation1', 'i1'], label: 'Interrogation 1', kind: 'interro' },
+    { keys: ['interrogation2', 'interro2', 'interogation2', 'i2'], label: 'Interrogation 2', kind: 'interro' },
+    { keys: ['interrogation3', 'interro3', 'interogation3', 'i3'], label: 'Interrogation 3', kind: 'interro' },
+    { keys: ['interrogation4', 'interro4', 'interogation4', 'i4'], label: 'Interrogation 4', kind: 'interro' },
+    { keys: ['devoir1', 'devoire1', 'd1', 'devoir1sur20', 'devoirun'], label: 'Devoir 1', kind: 'devoir' },
+    { keys: ['devoir2', 'devoire2', 'd2', 'devoir2sur20', 'devoirdeux'], label: 'Devoir 2', kind: 'devoir' },
+    { keys: ['composition', 'compo', 'compositionsur20', 'examen'], label: 'Composition', kind: 'composition' }
+  ];
 
   function parseNoteVal(raw) {
     const v = String(raw === undefined || raw === null ? '' : raw).trim().replace(',', '.');
@@ -47,7 +47,8 @@
     const d = DB.load();
     const box = U.el(`<div>
       <p style="font-size:13px;color:var(--muted);margin-bottom:12px">
-        Une ligne par élève et par matière : <b>Matricule ; Classe ; Matière ; Interro 1 à 4 ; Devoir 1 ; Devoir 2 ; Composition</b>.
+        Une ligne par élève et par matière : <b>Matricule ; Classe ; Matière</b> puis une colonne par évaluation
+        (<b>Interrogation 1, 2…, Devoir 1, 2…, Composition</b> — autant de colonnes que voulu).
         Notes sur 20, virgules décimales acceptées (12,5). Une cellule vide = note non modifiée.
         Le matricule est prioritaire ; à défaut, élève retrouvé par Nom + Prénom + Classe.
       </p>
@@ -72,10 +73,10 @@
 
     box.querySelector('[data-template]').onclick = () => {
       const rows = [
-        ['Matricule', 'Classe', 'Matière', 'Interro 1', 'Interro 2', 'Devoir 1', 'Devoir 2', 'Composition'],
-        ['2024-0001', '6e A', 'Mathématiques', '5', '6,5', '12,5', '14', '15,25'],
-        ['2024-0001', '6e A', 'Français', '4', '5', '10', '11,5', '12'],
-        ['2024-0002', '6e A', 'Mathématiques', '3', '4', '8', '9,5', '13']
+        ['Matricule', 'Classe', 'Matière', 'Interrogation 1', 'Devoir 1', 'Devoir 2', 'Composition'],
+        ['2024-0001', '6e A', 'Mathématiques', '6,5', '12,5', '14', '15,25'],
+        ['2024-0001', '6e A', 'Français', '5', '10', '11,5', '12'],
+        ['2024-0002', '6e A', 'Mathématiques', '4', '8', '9,5', '13']
       ];
       const csv = '\uFEFF' + rows.map((r) => r.map(U.csvEscape).join(';')).join('\r\n');
       U.downloadFile('modele-import-notes.csv', csv, 'text/csv;charset=utf-8');
@@ -113,7 +114,25 @@
     const newSubjects = [];
     const toWrite = [];
     const errors = [];
+    const newEvals = [];
     let noStudent = 0;
+
+    const evalCols = parsed.headers
+      .map((h) => NOTE_HEADERS.find((nh) => nh.keys.includes(h)))
+      .filter(Boolean);
+
+    const evalFor = (subject, col) => {
+      const label = col.kind === 'composition' ? 'Composition' : col.label;
+      if (col.kind === 'composition') return { id: 'composition', label: 'Composition' };
+      let ev = (d.evals || []).find((e) =>
+        e.subjectId === subject.id && Number(e.term) === Number(term) && U.normKey(e.label) === U.normKey(label));
+      if (!ev) {
+        ev = { id: DB.uid('ev'), subjectId: subject.id, term: Number(term), kind: col.kind, label };
+        d.evals.push(ev);
+        newEvals.push(ev);
+      }
+      return ev;
+    };
 
     parsed.rows.forEach((row, i) => {
       const line = i + 2;
@@ -132,12 +151,13 @@
       }
 
       let wrote = false;
-      Object.entries(GRADE_COLS).forEach(([type, keys]) => {
-        const raw = U.pickField(row, keys);
+      evalCols.forEach((col) => {
+        const raw = row[col.keys[0]];
         const parsedVal = parseNoteVal(raw);
         if (parsedVal.skip) return;
-        if (parsedVal.invalid) { errors.push(`Ligne ${line} : note invalide « ${raw} » (${U.esc(subjName)}, ${type}) — ignorée.`); return; }
-        toWrite.push({ studentId: st.id, subjectId: subject.id, term, type, value: parsedVal.value, line });
+        if (parsedVal.invalid) { errors.push(`Ligne ${line} : note invalide « ${raw} » (${U.esc(subjName)}, ${col.label}) — ignorée.`); return; }
+        const ev = evalFor(subject, col);
+        toWrite.push({ studentId: st.id, subjectId: subject.id, term, type: ev.id, label: ev.label, value: parsedVal.value, line });
         wrote = true;
       });
       if (!wrote) errors.push(`Ligne ${line} : aucune note renseignée pour ${U.esc(st.lastName)} (${U.esc(subjName)}) — ligne ignorée.`);
@@ -149,17 +169,19 @@
       <div class="grid-stats">
         <div class="stat"><div class="ico green">📝</div><div><div class="val">${toWrite.length}</div><div class="lbl">Notes à enregistrer</div></div></div>
         <div class="stat"><div class="ico gold">📚</div><div><div class="val">${newSubjects.length}</div><div class="lbl">Matières à créer</div></div></div>
+        <div class="stat"><div class="ico gold">🧮</div><div><div class="val">${new Set(newEvals.map((e) => e.subjectId + '|' + e.label)).size}</div><div class="lbl">Interros/devoirs à créer</div></div></div>
         <div class="stat"><div class="ico red">⚠️</div><div><div class="val">${errors.length}</div><div class="lbl">Lignes en erreur</div></div></div>
       </div>
       ${newSubjects.length ? `<p style="font-size:13px;margin-bottom:8px"><b>Nouvelles matières :</b> ${U.esc([...new Set(newSubjects.map((s) => s.name))].join(', '))} (coef. ${opts.newCoef})</p>` : ''}
+      ${newEvals.length ? `<p style="font-size:13px;margin-bottom:8px"><b>Nouvelles évaluations :</b> ${U.esc([...new Set(newEvals.map((e) => e.label))].join(', '))} — par matière et trimestre</p>` : ''}
       ${sample.length ? `
       <div class="table-wrap" style="box-shadow:none;margin-bottom:10px"><table>
-        <thead><tr><th>Élève</th><th>Matière</th><th>Type</th><th>Note /20</th></tr></thead>
+        <thead><tr><th>Élève</th><th>Matière</th><th>Évaluation</th><th>Note /20</th></tr></thead>
         <tbody>${sample.map((r) => {
           const st = U.studentById(r.studentId);
           const sub = d.subjects.concat(newSubjects).find((s) => s.id === r.subjectId);
           return `<tr><td><b>${U.esc(U.studentName(st))}</b></td><td>${U.esc(sub ? sub.name : '—')}</td>
-            <td><span class="badge muted">${r.type}</span></td><td style="font-weight:700">${r.value}</td></tr>`;
+            <td><span class="badge muted">${U.esc(r.label || r.type)}</span></td><td style="font-weight:700">${r.value}</td></tr>`;
         }).join('')}</tbody>
       </table></div>` : ''}
       ${errors.length ? `<div class="card" style="background:var(--danger-light);border:none;padding:12px;margin-bottom:10px">
@@ -173,6 +195,7 @@
 
     preview.querySelector('[data-cancel2]').onclick = U.closeModal;
     preview.querySelector('[data-apply]').onclick = () => {
+      if (!d.evals) d.evals = [];
       if (newSubjects.length) d.subjects.push(...newSubjects);
       toWrite.forEach((r) => {
         const existing = d.grades.find((g) => g.studentId === r.studentId && g.subjectId === r.subjectId && Number(g.term) === Number(r.term) && g.type === r.type);
@@ -181,7 +204,7 @@
       });
       DB.save();
       U.closeModal();
-      U.toast(`Import terminé : ${toWrite.length} note(s) enregistrée(s), ${newSubjects.length} matière(s) créée(s)`, 'success');
+      U.toast(`Import terminé : ${toWrite.length} note(s), ${newSubjects.length} matière(s), ${new Set(newEvals.map((e) => e.subjectId + '|' + e.label)).size} évaluation(s) créée(s)`, 'success');
       render();
     };
   }
@@ -190,7 +213,9 @@
     const d = DB.load();
     const students = U.studentsOfClass(classId);
     const sub = U.subjectById(subjectId);
+    const evals = U.evalsFor(subjectId, term);
     const counted = U.countedTypes(subjectId, term);
+    const backFn = () => render();
 
     view.innerHTML = `
       <div class="page-head no-print">
@@ -199,22 +224,34 @@
       </div>
       <div class="card">
         <h3>${U.esc(sub.name)} — ${U.esc((U.classById(classId) || {}).name)} — ${U.esc(d.settings.terms[term - 1] || 'Trimestre ' + term)}</h3>
-        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:14px;padding:10px 14px;margin-bottom:12px;background:var(--bg-soft, #f6f7f5);border:1px solid var(--border);border-radius:12px;font-size:13px">
+        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:10px 14px;margin-bottom:12px;background:var(--bg-soft, #f6f7f5);border:1px solid var(--border);border-radius:12px;font-size:13px">
+          <b>Évaluations :</b>
+          <button class="btn secondary small" id="btn-add-interro">➕ Interrogation</button>
+          <button class="btn secondary small" id="btn-add-devoir">➕ Devoir</button>
+          <span style="color:var(--muted)">— en nombre illimité, cochées ci-dessous si elles comptent dans la note de classe</span>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:14px;padding:10px 14px;margin-bottom:12px;border:1px solid var(--border);border-radius:12px;font-size:13px">
           <b>Note de classe calculée sur :</b>
-          ${U.NOTE_TYPES.filter((t) => t.key !== 'composition').map((t) =>
-            `<label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" data-counted="${t.key}" ${counted.includes(t.key) ? 'checked' : ''}> ${t.label}</label>`).join('')}
+          ${evals.map((ev) =>
+            `<label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" data-counted="${ev.id}" ${counted.includes(ev.id) ? 'checked' : ''}> ${U.esc(ev.label)}</label>`).join('')}
           <label style="display:flex;align-items:center;gap:6px"><input type="checkbox" checked disabled> Composition (toujours comptée, coef. 2)</label>
         </div>
         ${students.length ? `
         <div class="table-wrap" style="box-shadow:none"><table>
-          <thead><tr><th>Élève</th>${U.NOTE_TYPES.map((t) =>
-            `<th>${t.label} /20${counted.includes(t.key) ? ' <span style="color:var(--ok, #0a7d4f)" title="Comptée dans la note de classe">✓</span>' : ''}</th>`).join('')}<th>Moyenne</th></tr></thead>
+          <thead><tr><th>Élève</th>
+            ${evals.map((ev) => `<th>${U.esc(ev.label)} /20
+              <span class="no-print" style="white-space:nowrap;font-size:11px">
+                <a href="#" data-rename="${ev.id}" title="Renommer" style="text-decoration:none">✏️</a>
+                <a href="#" data-remove="${ev.id}" title="Supprimer l'évaluation et ses notes" style="text-decoration:none">❌</a>
+                ${counted.includes(ev.id) ? '<span style="color:var(--ok, #0a7d4f)" title="Comptée dans la note de classe">✓</span>' : ''}
+              </span></th>`).join('')}
+            <th>Composition /20 <span style="color:var(--ok, #0a7d4f)">✓</span></th><th>Moyenne</th></tr></thead>
           <tbody>
             ${students.map((s) => {
-              const cells = U.NOTE_TYPES.map((t) => {
-                const g = d.grades.find((x) => x.studentId === s.id && x.subjectId === subjectId && Number(x.term) === Number(term) && x.type === t.key);
+              const cells = evals.concat([{ id: 'composition' }]).map((ev) => {
+                const g = d.grades.find((x) => x.studentId === s.id && x.subjectId === subjectId && Number(x.term) === Number(term) && x.type === ev.id);
                 return `<td><input type="number" min="0" max="20" step="0.25" style="width:72px;padding:6px 8px;border:1px solid var(--border);border-radius:8px"
-                  data-student="${s.id}" data-type="${t.key}" value="${g ? g.value : ''}"></td>`;
+                  data-student="${s.id}" data-type="${ev.id}" value="${g ? g.value : ''}"></td>`;
               }).join('');
               const avg = U.subjectAverage(s.id, subjectId, term);
               return `<tr><td><b>${U.esc(U.studentName(s))}</b></td>${cells}<td>${avg !== null ? avg.toFixed(2) : '—'}</td></tr>`;
@@ -226,7 +263,28 @@
         </div>
       </div>`;
 
-    view.querySelector('[data-back]').onclick = () => render();
+    view.querySelector('[data-back]').onclick = backFn;
+    view.querySelector('#btn-add-interro').onclick = () => { U.addEval(subjectId, term, 'interro'); gradeEntry(view, render, classId, subjectId, term); };
+    view.querySelector('#btn-add-devoir').onclick = () => { U.addEval(subjectId, term, 'devoir'); gradeEntry(view, render, classId, subjectId, term); };
+
+    view.querySelectorAll('[data-rename]').forEach((a) => {
+      a.onclick = (e) => {
+        e.preventDefault();
+        const ev = (d.evals || []).find((x) => x.id === a.dataset.rename);
+        const name = prompt('Nouveau nom de l\'évaluation :', ev ? ev.label : '');
+        if (name !== null) { U.renameEval(a.dataset.rename, name); gradeEntry(view, render, classId, subjectId, term); }
+      };
+    });
+    view.querySelectorAll('[data-remove]').forEach((a) => {
+      a.onclick = (e) => {
+        e.preventDefault();
+        const ev = (d.evals || []).find((x) => x.id === a.dataset.remove);
+        U.confirmDialog(`Supprimer « ${ev ? ev.label : 'cette évaluation'} » et toutes les notes saisies pour elle ?`, () => {
+          U.removeEval(a.dataset.remove);
+          gradeEntry(view, render, classId, subjectId, term);
+        });
+      };
+    });
     view.querySelector('#btn-save-grades').onclick = () => {
       const db = DB.load();
       view.querySelectorAll('input[data-student]').forEach((inp) => {

@@ -43,28 +43,88 @@
   }
 
   /* ---------- Calculs scolaires ---------- */
-  const NOTE_TYPES = [
-    { key: 'interro1', label: 'Interro 1' },
-    { key: 'interro2', label: 'Interro 2' },
-    { key: 'interro3', label: 'Interro 3' },
-    { key: 'interro4', label: 'Interro 4' },
-    { key: 'devoir1', label: 'Devoir 1' },
-    { key: 'devoir2', label: 'Devoir 2' },
-    { key: 'composition', label: 'Composition' }
-  ];
+  /* Évaluations illimitées : interrogations et devoirs ajoutés par matière et trimestre.
+     Une évaluation = { id, subjectId, term, kind: 'interro'|'devoir', label }.
+     La composition est fixe (toujours comptée, coef. 2). Les anciennes notes
+     (devoir1, interro2…) sont converties automatiquement en évaluations. */
+  function ensureEvals(d) {
+    if (d.evals) return;
+    d.evals = [];
+    const legacyLabels = {
+      devoir1: 'Devoir 1', devoir2: 'Devoir 2',
+      interro1: 'Interrogation 1', interro2: 'Interrogation 2',
+      interro3: 'Interrogation 3', interro4: 'Interrogation 4'
+    };
+    const seen = new Set();
+    d.grades.forEach((g) => {
+      if (g.type === 'composition' || seen.has(g.type)) return;
+      seen.add(g.type);
+      d.evals.push({
+        id: g.type,
+        subjectId: g.subjectId,
+        term: Number(g.term),
+        kind: /^interro/.test(g.type) ? 'interro' : 'devoir',
+        label: legacyLabels[g.type] || g.type
+      });
+    });
+    DB.save();
+  }
+
+  function evalsFor(subjectId, term) {
+    const d = DB.load();
+    ensureEvals(d);
+    return d.evals.filter((e) => e.subjectId === subjectId && Number(e.term) === Number(term));
+  }
+
+  function addEval(subjectId, term, kind) {
+    const d = DB.load();
+    ensureEvals(d);
+    const n = d.evals.filter((e) => e.subjectId === subjectId && Number(e.term) === Number(term) && e.kind === kind).length + 1;
+    const ev = {
+      id: DB.uid('ev'),
+      subjectId,
+      term: Number(term),
+      kind,
+      label: (kind === 'interro' ? 'Interrogation ' : 'Devoir ') + n
+    };
+    d.evals.push(ev);
+    DB.save();
+    return ev;
+  }
+
+  function removeEval(evalId) {
+    const d = DB.load();
+    d.evals = (d.evals || []).filter((e) => e.id !== evalId);
+    d.grades = d.grades.filter((g) => g.type !== evalId);
+    DB.save();
+  }
+
+  function renameEval(evalId, label) {
+    const d = DB.load();
+    const ev = (d.evals || []).find((e) => e.id === evalId);
+    if (ev && label && label.trim()) {
+      ev.label = label.trim();
+      DB.save();
+    }
+  }
 
   function gradeConfigKey(subjectId, term) {
     return subjectId + '|' + term;
   }
 
   function countedTypes(subjectId, term) {
-    const cfg = (DB.load().gradeConfig || {})[gradeConfigKey(subjectId, term)];
+    const d = DB.load();
+    ensureEvals(d);
+    const evalIds = d.evals
+      .filter((e) => e.subjectId === subjectId && Number(e.term) === Number(term))
+      .map((e) => e.id);
+    const cfg = (d.gradeConfig || {})[gradeConfigKey(subjectId, term)];
     if (cfg && Array.isArray(cfg.counted)) {
       const set = new Set(cfg.counted);
       set.add('composition');
-      return NOTE_TYPES.filter((t) => set.has(t.key)).map((t) => t.key);
+      return evalIds.filter((id) => set.has(id)).concat(['composition']);
     }
-    return ['devoir1', 'devoir2', 'composition'];
+    return evalIds.concat(['composition']);
   }
 
   function setCountedTypes(subjectId, term, keys) {
@@ -347,9 +407,10 @@
     fieldHTML, selectOptions, classById, studentById, subjectById, teacherById,
     studentName, studentsOfClass, subjectAverage, termReport, mention, classRanking,
     countedTypes, setCountedTypes, gradeConfigKey,
+    evalsFor, addEval, removeEval, renameEval,
     expectedForStudent, paidForStudent, monthKey, barcode39, attendanceInPeriod,
     conductFor, termPeriod, receiptsTotal, salariesTotal, treasuryBalance,
     staffById, allStaff, allowedClasses, parseCSV, pickField, parseDateFR,
-    normKey, csvEscape, downloadFile, NOTE_TYPES
+    normKey, csvEscape, downloadFile
   };
 })();
