@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mise à jour — Kalanko Écoles</title>
+  <style>
+    body { margin:0; min-height:100vh; display:flex; align-items:center; justify-content:center;
+           background:linear-gradient(135deg,#0b7a3e,#065f30); font-family:system-ui,sans-serif; }
+    .card { background:#fff; border-radius:18px; padding:36px 30px; max-width:380px; text-align:center;
+            box-shadow:0 18px 50px rgba(0,0,0,.28); }
+    .logo { font-size:44px; }
+    h1 { font-size:20px; margin:10px 0 6px; color:#111; }
+    p { font-size:14px; color:#555; margin:6px 0; line-height:1.55; }
+    .ok { color:#0b7a3e; font-weight:700; }
+    .spin { display:inline-block; animation:spin 1s linear infinite; }
+    @keyframes spin { to { transform:rotate(360deg); } }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="logo">🔄</div>
+    <h1>Mise à jour de l'application</h1>
+    <p><span class="spin">⚙️</span> <span id="status">Nettoyage de l'ancien cache en cours…</span></p>
+    <p>Vos données (écoles, élèves, paiements) ne sont pas touchées.</p>
+  </div>
+  <script>
+    (async function () {
+      try {
+        if (window.caches) {
+          const keys = await caches.keys();
+          await Promise.all(keys.map((k) => caches.delete(k)));
+        }
+        if (navigator.serviceWorker) {
+          const regs = await navigator.serviceWorker.getRegistrations();
+          await Promise.all(regs.map((r) => r.unregister()));
+        }
+        document.getElementById('status').innerHTML = '<span class="ok">✓ Cache nettoyé</span> — rechargement…';
+      } catch (e) {
+        document.getElementById('status').textContent = 'Rechargement…';
+      }
+      setTimeout(() => {
+        location.href = '/#/super';
+        setTimeout(() => { location.reload(); }, 150);
+      }, 1200);
+    })();
+  </script>
+</body>
+</html>
