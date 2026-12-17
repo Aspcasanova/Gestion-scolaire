@@ -118,6 +118,16 @@
     try { localStorage.setItem(SCHOOL_PREFIX + id, JSON.stringify(data)); } catch (e) { console.error(e); }
   }
 
+  /* Remplace les données de l'établissement actif (import de sauvegarde). */
+  function replace(data) {
+    if (!data || !data.settings || !Array.isArray(data.students)) throw new Error('format');
+    if (!activeId) throw new Error('Aucun établissement actif');
+    Object.keys(emptySchoolData()).forEach((k) => { if (data[k] === undefined) data[k] = emptySchoolData()[k]; });
+    schoolCaches.set(activeId, data);
+    activeCache = data;
+    try { localStorage.setItem(SCHOOL_PREFIX + activeId, JSON.stringify(data)); } catch (e) { console.error(e); }
+  }
+
   function activeSchoolId() {
     const sess = getSession();
     if (sess && sess.activeSchoolId) {
@@ -404,7 +414,7 @@
   }
 
   window.DB = {
-    ROLES, load, save, loadSchool, savePlatform, platform: loadPlatform,
+    ROLES, load, save, replace, loadSchool, savePlatform, platform: loadPlatform,
     createSchool, setSchoolStatus, revokeSchoolAccess, deleteSchool, schools, allowedSchools, setActiveSchool,
     users, createUser, activateUser, audit, auditLogs, getSession, setSession,
     nextStudentMatricule, nextReceiptNo, nextSalaryReceiptNo, uid,

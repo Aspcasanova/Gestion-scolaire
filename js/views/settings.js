@@ -85,6 +85,39 @@
         </div>
 
         <div class="card">
+          <h3>☁️ Sauvegarde Cloud (Cloudflare D1)</h3>
+          ${(() => {
+            const cfg = U.Cloud.config();
+            if (!cfg.key) return `
+              <p style="font-size:13px;color:var(--muted);margin-bottom:12px">
+                Copie de secours de toutes vos données sur Cloudflare, récupérable sur n'importe quel appareil
+                avec la clé de sauvegarde. Nécessite la configuration D1 côté Cloudflare (voir README, ~5 min, gratuit).
+              </p>
+              <div class="form-actions"><button class="btn" id="btn-cloud-key">🔑 Générer la clé de sauvegarde cloud</button></div>`;
+            return `
+              <p style="font-size:13px;color:var(--muted);margin-bottom:10px">
+                Dernière sauvegarde : <b>${cfg.lastBackup ? U.esc(U.fmtDate(cfg.lastBackup.slice(0, 10))) + ' ' + cfg.lastBackup.slice(11, 16) : 'jamais'}</b>
+                ${cfg.lastRestore ? ' · dernière restauration : ' + U.esc(U.fmtDate(cfg.lastRestore.slice(0, 10))) : ''}
+                ${cfg.auto ? ' · sauvegarde automatique activée' : ''}
+              </p>
+              <div class="form-actions" style="align-items:center">
+                <code style="background:var(--bg);padding:8px 12px;border-radius:8px;letter-spacing:1px">${U.esc(cfg.key)}</code>
+                <button class="btn small secondary" id="btn-cloud-copy">📋 Copier la clé</button>
+              </div>
+              <div class="form-actions">
+                <button class="btn" id="btn-cloud-up">⬆️ Sauvegarder maintenant</button>
+                <button class="btn secondary" id="btn-cloud-down">⬇️ Restaurer depuis le cloud</button>
+                <label style="display:flex;gap:6px;align-items:center;font-size:13px;cursor:pointer">
+                  <input type="checkbox" id="cloud-auto" ${cfg.auto ? 'checked' : ''}> Sauvegarde automatique
+                </label>
+              </div>
+              <p style="font-size:12.5px;color:var(--muted)">
+                ⚠️ Conservez cette clé en lieu sûr : c'est la seule façon de retrouver les données depuis un autre appareil.
+              </p>`;
+          })()}
+        </div>
+
+        <div class="card">
           <h3>📱 Application</h3>
           <p style="font-size:13px;color:var(--muted)">
             Gestion Scolaire PWA — fonctionne hors ligne, installable sur téléphone (Android/iOS) et ordinateur.
@@ -277,6 +310,80 @@
         };
         reader.readAsText(file);
       });
+
+      /* ---------- ☁️ Sauvegarde Cloud ---------- */
+      view.querySelector('#btn-cloud-key') && (view.querySelector('#btn-cloud-key').onclick = () => {
+        const cfg = U.Cloud.config();
+        U.confirmDialog('Générer la clé de sauvegarde cloud ? Conservez-la précieusement : elle seule permet de retrouver vos données depuis un autre appareil.', () => {
+          cfg.key = U.Cloud.generateKey();
+          DB.savePlatform();
+          U.audit('Modification', 'Clé de sauvegarde cloud générée');
+          U.toast('Clé générée — copiez-la et conservez-la en lieu sûr', 'success');
+          render();
+        });
+      });
+
+      const cloudCopy = view.querySelector('#btn-cloud-copy');
+      if (cloudCopy) cloudCopy.onclick = () => {
+        const key = U.Cloud.config().key;
+        if (navigator.clipboard) navigator.clipboard.writeText(key).then(() => U.toast('Clé copiée', 'success'));
+        else U.toast('Copie impossible — notez la clé manuellement', 'error');
+      };
+
+      const cloudUp = view.querySelector('#btn-cloud-up');
+      if (cloudUp) cloudUp.onclick = () => {
+        cloudUp.disabled = true;
+        cloudUp.textContent = '⏳ Envoi…';
+        U.Cloud.backupAll().then((n) => {
+          U.toast(`Sauvegarde cloud envoyée (${n} blocs : comptes + écoles)`, 'success');
+          U.audit('Modification', 'Sauvegarde cloud envoyée');
+          render();
+        }).catch((e) => {
+          U.toast('Cloud : ' + e.message, 'error');
+          cloudUp.disabled = false;
+          cloudUp.textContent = '⬆️ Sauvegarder maintenant';
+        });
+      };
+
+      const cloudDown = view.querySelector('#btn-cloud-down');
+      if (cloudDown) cloudDown.onclick = () => {
+        const cfg = U.Cloud.config();
+        const box = U.el(`<div>
+          <p style="margin-bottom:12px;font-size:13.5px">
+            ⚠️ La restauration <b>remplace toutes les données locales</b> (toutes les écoles, comptes et historiques)
+            par la sauvegarde cloud correspondant à la clé. Action irréversible.
+          </p>
+          <div class="field"><label>Clé de sauvegarde</label>
+            <input id="cloud-key-input" value="${U.esc(cfg.key)}" style="width:100%" placeholder="XXXXX-XXXXX-XXXXX-XXXXX">
+          </div>
+          <div class="form-actions">
+            <button class="btn danger" data-go>⬇️ Restaurer</button>
+            <button class="btn secondary" data-cancel>Annuler</button>
+          </div></div>`);
+        box.querySelector('[data-cancel]').onclick = U.closeModal;
+        box.querySelector('[data-go]').onclick = () => {
+          const key = box.querySelector('#cloud-key-input').value.trim();
+          const btn = box.querySelector('[data-go]');
+          btn.disabled = true;
+          btn.textContent = '⏳ Récupération…';
+          U.Cloud.restoreAll(key).then(() => {
+            U.toast(`Restauration réussie (${key === cfg.key ? 'clé actuelle' : 'clé externe'}) — rechargement…`, 'success');
+            setTimeout(() => location.reload(), 900);
+          }).catch((e) => {
+            btn.disabled = false;
+            btn.textContent = '⬇️ Restaurer';
+            U.toast('Cloud : ' + e.message, 'error');
+          });
+        };
+        U.openModal('Restaurer depuis le cloud', box);
+      };
+
+      const cloudAuto = view.querySelector('#cloud-auto');
+      if (cloudAuto) cloudAuto.onchange = () => {
+        U.Cloud.config().auto = cloudAuto.checked;
+        DB.savePlatform();
+        U.toast(cloudAuto.checked ? 'Sauvegarde automatique activée' : 'Sauvegarde automatique désactivée', 'success');
+      };
 
       view.querySelector('#btn-reset').onclick = () => {
         U.confirmDialog(

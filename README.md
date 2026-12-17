@@ -48,3 +48,18 @@ Nom de l'école/
 - **🔄 Sync** met à jour tous les fichiers et ajoute la sauvegarde complète datée du jour (les anciennes sauvegardes sont conservées). L'application n'écrit que dans le dossier choisi ; elle ne supprime jamais un fichier.
 - Sur un navigateur sans accès aux dossiers (Firefox, Safari, mobile), un repli exporte les mêmes fichiers en téléchargements.
 - **Limite honnête** : un site web ne peut pas verrouiller des fichiers au niveau du système d'exploitation — une personne ayant accès à la machine pourrait modifier un fichier. La protection fiable reste la sauvegarde datée (restaurable dans *Paramètres > Sauvegarde*) et le journal d'audit (`07_Historique`), qui révèle toute divergence. Un `lisez-moi.txt` dans le dossier le rappelle.
+
+## ☁️ Sauvegarde Cloud — Cloudflare D1 (gratuit)
+
+Toutes les données restent stockées localement (hors ligne), **et** une copie de secours est envoyée sur Cloudflare : récupérable sur n'importe quel appareil avec la **clé de sauvegarde**. Une clé = tout le groupe (comptes, écoles, historiques). Sauvegarde automatique 15 s après chaque modification (désactivable). Historique : les 5 dernières versions de chaque bloc sont conservées côté serveur.
+
+### Configuration (une seule fois, ~5 minutes, gratuit)
+
+1. [dash.cloudflare.com](https://dash.cloudflare.com) → **Storage & Databases** → **D1 SQL Database** → **Create** : nom `kalanko-backups`, laissez les options par défaut (offre gratuite : 5 Go, largement suffisant).
+2. **Workers & Pages** → votre projet (kalanko) → **Settings** → **Functions** → **D1 database bindings** → **Add binding** : nom de la variable **`DB`**, sélectionnez `kalanko-backups` → **Save** (redéploiement automatique).
+3. Dans l'application : **Paramètres → ☁️ Sauvegarde Cloud** → **🔑 Générer la clé** → **⬆️ Sauvegarder maintenant**. Les tables se créent automatiquement au premier envoi.
+4. Sur un autre appareil (nouveau téléphone, nouvel ordinateur, après une panne…) : ouvrez kalanko.com → Paramètres → ☁️ → **⬇️ Restaurer depuis le cloud** → collez la même clé. Toutes les données du groupe reviennent (comptes, écoles, élèves, notes, finances).
+
+Le portail promoteur dispose aussi de **☁️ Tout sauvegarder** (groupe entier) et **☁️ Cloud** par école.
+
+> À savoir : la clé est chiffrée par sa longueur uniquement (simple secret d'accès) ; conservez-la comme un mot de passe. L'API refuse les données > ~1,9 Mo par bloc (divisez le groupe en plusieurs clés si besoin). La vérification Google du portail Super Admin et cette sauvegarde ne créent aucune synchronisation temps réel entre appareils : le dernier qui sauvegarde fait foi — pour du multi-appareils temps réel, la prochaine étape serait de faire de D1 la source de données principale (Workers API complète).

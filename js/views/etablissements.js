@@ -118,6 +118,7 @@
           <h2>Mes établissements</h2>
           <div class="actions">
             <a class="btn secondary" href="#/admin" title="Portail Super Admin (connexion Google)">🛡️ Super Admin</a>
+            <button class="btn secondary" id="btn-cloud-all" title="Sauvegarder toutes les écoles dans le cloud (D1)">☁️ Tout sauvegarder</button>
             <button class="btn secondary" id="btn-access">👤 Créer un accès</button>
             <button class="btn gold" id="btn-school">🏫 Créer une école</button>
           </div>
@@ -159,6 +160,7 @@
               <button class="btn small secondary" data-access="${s.id}">👤 Ajouter un accès</button>
               <button class="btn small secondary" data-folder="${s.id}" title="Créer le dossier structuré de l'école sur cette machine">📁 Dossier</button>
               <button class="btn small secondary" data-sync="${s.id}" title="Mettre à jour les fichiers du dossier">🔄 Sync</button>
+              <button class="btn small secondary" data-cloud="${s.id}" title="Sauvegarder cette école dans le cloud (D1)">☁️ Cloud</button>
               <button class="btn small ${s.status === 'active' ? 'danger' : 'gold'}" data-toggle="${s.id}">
                 ${s.status === 'active' ? '⏸️ Suspendre' : '▶️ Réactiver'}
               </button>
@@ -183,6 +185,29 @@
       });
       view.querySelectorAll('[data-access]').forEach((b) => {
         b.onclick = () => createAccessForm(render);
+      });
+      view.querySelector('#btn-cloud-all').onclick = () => {
+        const btn = view.querySelector('#btn-cloud-all');
+        btn.disabled = true;
+        btn.textContent = '⏳ Envoi…';
+        U.Cloud.backupAll().then((n) => {
+          U.toast(`Groupe sauvegardé dans le cloud (${n} blocs)`, 'success');
+          U.audit('Modification', 'Sauvegarde cloud de tout le groupe envoyée');
+          btn.disabled = false;
+          btn.textContent = '☁️ Tout sauvegarder';
+        }).catch((e) => {
+          U.toast('Cloud : ' + e.message, 'error');
+          btn.disabled = false;
+          btn.textContent = '☁️ Tout sauvegarder';
+        });
+      };
+      view.querySelectorAll('[data-cloud]').forEach((b) => {
+        b.onclick = () => {
+          U.Cloud.backupSchool(b.dataset.cloud).then(() => {
+            U.toast(`« ${App.schoolName(b.dataset.cloud)} » sauvegardée dans le cloud`, 'success');
+            U.audit('Modification', `Sauvegarde cloud de « ${App.schoolName(b.dataset.cloud)} » envoyée`);
+          }).catch((e) => U.toast('Cloud : ' + e.message, 'error'));
+        };
       });
       view.querySelectorAll('[data-folder]').forEach((b) => {
         b.onclick = () => {
