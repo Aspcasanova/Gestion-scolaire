@@ -15,12 +15,19 @@
 
   function paymentForm(onDone) {
     const d = DB.load();
+    const activeStudents = () => d.students.filter((s) => s.status !== 'radié');
+    const byName = (a, b) => U.studentName(a).localeCompare(U.studentName(b), 'fr');
+    const firstClass = d.classes.length ? d.classes[0].id : '';
+    const studentsOf = (classId) => activeStudents().filter((s) => s.classId === classId).sort(byName);
+
     const box = U.el(`<div>
       <form>
         <div class="form-grid">
+          ${U.fieldHTML('Classe *', `<select name="classId" required>
+              ${d.classes.map((c) => `<option value="${c.id}">${U.esc(c.name)}</option>`).join('')}
+            </select>`)}
           ${U.fieldHTML('Élève *', `<select name="studentId" required>
-              ${[...d.students].sort((a, b) => U.studentName(a).localeCompare(U.studentName(b), 'fr'))
-                .map((s) => `<option value="${s.id}">${U.esc(U.studentName(s))} — ${U.esc((U.classById(s.classId) || {}).name || '')}</option>`).join('')}
+              ${studentsOf(firstClass).map((s) => `<option value="${s.id}">${U.esc(U.studentName(s))}</option>`).join('')}
             </select>`)}
           ${U.fieldHTML('Type *', `<select name="type">${PAY_TYPES.map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}</select>`)}
           ${U.fieldHTML('Trimestre', `<select name="term">${d.settings.terms.map((t, i) => `<option value="${i + 1}">${U.esc(t)}</option>`).join('')}</select>`)}
@@ -37,6 +44,18 @@
         </div>
       </form>
     </div>`);
+
+    const classSel = box.querySelector('[name=classId]');
+    const studSel = box.querySelector('[name=studentId]');
+    const refreshStudents = () => {
+      const list = studentsOf(classSel.value);
+      studSel.innerHTML = list.length
+        ? list.map((s) => `<option value="${s.id}">${U.esc(U.studentName(s))}</option>`).join('')
+        : '<option value="">Aucun élève dans cette classe</option>';
+      if (!list.length) studSel.value = '';
+    };
+    classSel.addEventListener('change', refreshStudents);
+
     box.querySelector('[data-cancel]').onclick = U.closeModal;
     box.querySelector('form').addEventListener('submit', (e) => {
       e.preventDefault();
