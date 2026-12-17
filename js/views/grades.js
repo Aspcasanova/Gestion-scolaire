@@ -4,6 +4,184 @@
 
   window.Views = window.Views || {};
 
+  const GRADE_COLS = {
+    devoir1: ['devoir1', 'devoire1', 'd1', 'devoir1sur20', 'devoirun'],
+    devoir2: ['devoir2', 'devoire2', 'd2', 'devoir2sur20', 'devoirdeux'],
+    composition: ['composition', 'compo', 'compositionsur20', 'examen']
+  };
+
+  function parseNoteVal(raw) {
+    const v = String(raw === undefined || raw === null ? '' : raw).trim().replace(',', '.');
+    if (v === '') return { skip: true };
+    const n = Number(v);
+    if (isNaN(n) || n < 0 || n > 20) return { invalid: true };
+    return { value: Math.round(n * 100) / 100 };
+  }
+
+  function findStudentForImport(d, row) {
+    const mat = U.pickField(row, ['matricule', 'matriculeeleve', 'id']);
+    if (mat) {
+      const s = d.students.find((x) => x.matricule === mat);
+      if (s) return s;
+    }
+    const ln = U.pickField(row, ['nom', 'nomfamille', 'lastname']);
+    const fn = U.pickField(row, ['prenom', 'prenoms', 'firstname']);
+    const cls = U.pickField(row, ['classe', 'classeactuelle', 'class']);
+    if (ln && fn && cls) {
+      const c = d.classes.find((x) => U.normKey(x.name) === U.normKey(cls));
+      if (c) {
+        const matches = d.students.filter((x) => x.classId === c.id
+          && U.normKey(x.lastName) === U.normKey(ln)
+          && U.normKey(x.firstName) === U.normKey(fn));
+        if (matches.length === 1) return matches[0];
+      }
+    }
+    return null;
+  }
+
+  function importNotesModal(render) {
+    const d = DB.load();
+    const box = U.el(`<div>
+      <p style="font-size:13px;color:var(--muted);margin-bottom:12px">
+        Une ligne par élève et par matière : <b>Matricule ; Classe ; Matière ; Devoir 1 ; Devoir 2 ; Composition</b>.
+        Notes sur 20, virgules décimales acceptées (12,5). Une cellule vide = note non modifiée.
+        Le matricule est prioritaire ; à défaut, élève retrouvé par Nom + Prénom + Classe.
+      </p>
+      <div class="form-actions" style="margin-bottom:12px">
+        <button class="btn secondary small" data-template>⬇️ Télécharger le modèle CSV</button>
+      </div>
+      <div class="form-grid">
+        ${U.fieldHTML('Trimestre concerné *', `<select name="nterm">${d.settings.terms.map((t, i) => `<option value="${i + 1}">${U.esc(t)}</option>`).join('')}</select>`)}
+        ${U.fieldHTML('Coefficient des nouvelles matières', `<input type="number" name="newcoef" min="1" max="10" value="1">`)}
+      </div>
+      <div style="margin-top:6px;font-size:13.5px">
+        <label style="display:flex;align-items:center;gap:8px">
+          <input type="checkbox" name="createsubjects" checked> Créer automatiquement les matières manquantes
+        </label>
+      </div>
+      <div class="field" style="margin-top:10px">
+        <label>Fichier CSV *</label>
+        <input type="file" name="csvfile" accept=".csv,.txt,text/csv">
+      </div>
+      <div id="notes-preview" style="margin-top:14px"></div>
+    </div>`);
+
+    box.querySelector('[data-template]').onclick = () => {
+      const rows = [
+        ['Matricule', 'Classe', 'Matière', 'Devoir 1', 'Devoir 2', 'Composition'],
+        ['2024-0001', '6e A', 'Mathématiques', '12,5', '14', '15,25'],
+        ['2024-0001', '6e A', 'Français', '10', '11,5', '12'],
+        ['2024-0002', '6e A', 'Mathématiques', '8', '9,5', '13']
+      ];
+      const csv = '\uFEFF' + rows.map((r) => r.map(U.csvEscape).join(';')).join('\r\n');
+      U.downloadFile('modele-import-notes.csv', csv, 'text/csv;charset=utf-8');
+      U.toast('Modèle CSV téléchargé', 'success');
+    };
+
+    box.querySelector('input[name=csvfile]').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const term = Number(box.querySelector('[name=nterm]').value);
+        const opts = {
+          createSubjects: box.querySelector('[name=createsubjects]').checked,
+          newCoef: Number(box.querySelector('[name=newcoef]').value) || 1
+        };
+        showNotesPreview(box, reader.result, term, opts, render);
+      };
+      reader.readAsText(file, 'UTF-8');
+    });
+
+    U.openModal('Importer des notes (CSV)', box);
+  }
+
+  function showNotesPreview(box, text, term, opts, render) {
+    const d = DB.load();
+    const parsed = U.parseCSV(text);
+    if (!parsed.rows.length) {
+      box.querySelector('#notes-preview').innerHTML = `<div class="empty">Fichier vide ou illisible.</div>`;
+      return;
+    }
+
+    const subjectMap = {};
+    d.subjects.forEach((s) => { subjectMap[U.normKey(s.name)] = s; });
+    const newSubjects = [];
+    const toWrite = [];
+    const errors = [];
+    let noStudent = 0;
+
+    parsed.rows.forEach((row, i) => {
+      const line = i + 2;
+      const st = findStudentForImport(d, row);
+      if (!st) { noStudent += 1; errors.push(`Ligne ${line} : élève introuvable (matricule ou Nom+Prénom+Classe).`); return; }
+
+      const subjName = U.pickField(row, ['matiere', 'matières', 'matieres', 'subject', 'discipline']);
+      if (!subjName) { errors.push(`Ligne ${line} : colonne Matière vide.`); return; }
+      const key = U.normKey(subjName);
+      let subject = subjectMap[key];
+      if (!subject) {
+        if (!opts.createSubjects) { errors.push(`Ligne ${line} : matière « ${subjName} » introuvable — activez la création automatique.`); return; }
+        subject = { id: DB.uid('s'), name: subjName.trim(), coefficient: opts.newCoef };
+        newSubjects.push(subject);
+        subjectMap[key] = subject;
+      }
+
+      let wrote = false;
+      Object.entries(GRADE_COLS).forEach(([type, keys]) => {
+        const raw = U.pickField(row, keys);
+        const parsedVal = parseNoteVal(raw);
+        if (parsedVal.skip) return;
+        if (parsedVal.invalid) { errors.push(`Ligne ${line} : note invalide « ${raw} » (${U.esc(subjName)}, ${type}) — ignorée.`); return; }
+        toWrite.push({ studentId: st.id, subjectId: subject.id, term, type, value: parsedVal.value, line });
+        wrote = true;
+      });
+      if (!wrote) errors.push(`Ligne ${line} : aucune note renseignée pour ${U.esc(st.lastName)} (${U.esc(subjName)}) — ligne ignorée.`);
+    });
+
+    const preview = box.querySelector('#notes-preview');
+    const sample = toWrite.slice(0, 8);
+    preview.innerHTML = `
+      <div class="grid-stats">
+        <div class="stat"><div class="ico green">📝</div><div><div class="val">${toWrite.length}</div><div class="lbl">Notes à enregistrer</div></div></div>
+        <div class="stat"><div class="ico gold">📚</div><div><div class="val">${newSubjects.length}</div><div class="lbl">Matières à créer</div></div></div>
+        <div class="stat"><div class="ico red">⚠️</div><div><div class="val">${errors.length}</div><div class="lbl">Lignes en erreur</div></div></div>
+      </div>
+      ${newSubjects.length ? `<p style="font-size:13px;margin-bottom:8px"><b>Nouvelles matières :</b> ${U.esc([...new Set(newSubjects.map((s) => s.name))].join(', '))} (coef. ${opts.newCoef})</p>` : ''}
+      ${sample.length ? `
+      <div class="table-wrap" style="box-shadow:none;margin-bottom:10px"><table>
+        <thead><tr><th>Élève</th><th>Matière</th><th>Type</th><th>Note /20</th></tr></thead>
+        <tbody>${sample.map((r) => {
+          const st = U.studentById(r.studentId);
+          const sub = d.subjects.concat(newSubjects).find((s) => s.id === r.subjectId);
+          return `<tr><td><b>${U.esc(U.studentName(st))}</b></td><td>${U.esc(sub ? sub.name : '—')}</td>
+            <td><span class="badge muted">${r.type}</span></td><td style="font-weight:700">${r.value}</td></tr>`;
+        }).join('')}</tbody>
+      </table></div>` : ''}
+      ${errors.length ? `<div class="card" style="background:var(--danger-light);border:none;padding:12px;margin-bottom:10px">
+        <b style="color:var(--danger)">${errors.length} problème(s) :</b>
+        <ul style="font-size:12.5px;margin:6px 0 0 18px;color:var(--danger)">${errors.slice(0, 8).map((e) => `<li>${U.esc(e)}</li>`).join('')}${errors.length > 8 ? `<li>… et ${errors.length - 8} autres</li>` : ''}</ul>
+      </div>` : ''}
+      <div class="form-actions">
+        <button class="btn" data-apply ${toWrite.length ? '' : 'disabled'}>✅ Importer ${toWrite.length} note(s)</button>
+        <button class="btn secondary" data-cancel2>Annuler</button>
+      </div>`;
+
+    preview.querySelector('[data-cancel2]').onclick = U.closeModal;
+    preview.querySelector('[data-apply]').onclick = () => {
+      if (newSubjects.length) d.subjects.push(...newSubjects);
+      toWrite.forEach((r) => {
+        const existing = d.grades.find((g) => g.studentId === r.studentId && g.subjectId === r.subjectId && Number(g.term) === Number(r.term) && g.type === r.type);
+        if (existing) existing.value = r.value;
+        else d.grades.push({ id: DB.uid('g'), studentId: r.studentId, subjectId: r.subjectId, term: r.term, type: r.type, value: r.value });
+      });
+      DB.save();
+      U.closeModal();
+      U.toast(`Import terminé : ${toWrite.length} note(s) enregistrée(s), ${newSubjects.length} matière(s) créée(s)`, 'success');
+      render();
+    };
+  }
+
   function gradeEntry(view, render, classId, subjectId, term) {
     const d = DB.load();
     const students = U.studentsOfClass(classId);
@@ -129,7 +307,12 @@
 
     function render() {
       view.innerHTML = `
-        <div class="page-head"><h2>Notes & Bulletins</h2></div>
+        <div class="page-head">
+          <h2>Notes & Bulletins</h2>
+          <div class="actions">
+            <button class="btn secondary" id="btn-import-notes">⬆️ Importer des notes</button>
+          </div>
+        </div>
         <div class="card">
           <h3>Saisie des notes</h3>
           <div class="form-grid">
@@ -249,6 +432,9 @@
           view.querySelector('[name=gterm]').value
         );
       };
+
+      const impBtn = view.querySelector('#btn-import-notes');
+      if (impBtn) impBtn.onclick = () => importNotesModal(render);
     }
 
     if (!d.classes.length || !d.subjects.length) {

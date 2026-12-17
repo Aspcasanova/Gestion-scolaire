@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gestion-scolaire-v7';
+const CACHE_NAME = "kalanko-v8";
 const ASSETS = [
   './',
   './index.html',
