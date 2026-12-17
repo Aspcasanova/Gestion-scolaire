@@ -198,6 +198,75 @@
     return d.classes;
   }
 
+  /* ---------- CSV : analyse et helpers ---------- */
+  function normKey(s) {
+    return String(s || '')
+      .toLowerCase()
+      .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-z0-9]/g, '');
+  }
+
+  function parseCSV(text) {
+    text = String(text || '').replace(/^\uFEFF/, '');
+    const firstLine = (text.split(/\r?\n/)[0] || '');
+    const counts = { ',': (firstLine.match(/,/g) || []).length, ';': (firstLine.match(/;/g) || []).length, '\t': (firstLine.match(/\t/g) || []).length };
+    const delim = Object.keys(counts).sort((a, b) => counts[b] - counts[a])[0] || ';';
+    const rows = []; let row = []; let field = ''; let inQ = false;
+    for (let i = 0; i < text.length; i++) {
+      const c = text[i];
+      if (inQ) {
+        if (c === '"') { if (text[i + 1] === '"') { field += '"'; i++; } else inQ = false; }
+        else field += c;
+      } else if (c === '"') inQ = true;
+      else if (c === delim) { row.push(field); field = ''; }
+      else if (c === '\n') { row.push(field); rows.push(row); row = []; field = ''; }
+      else if (c === '\r') { /* ignoré */ }
+      else field += c;
+    }
+    if (field !== '' || row.length) { row.push(field); rows.push(row); }
+    const clean = rows.filter((r) => r.some((c) => String(c).trim() !== ''));
+    const headers = (clean.shift() || []).map((h) => normKey(h));
+    const data = clean.map((r) => {
+      const o = {};
+      headers.forEach((h, i) => { o[h] = String(r[i] === undefined ? '' : r[i]).trim(); });
+      return o;
+    });
+    return { headers, rows: data, delimiter: delim };
+  }
+
+  function pickField(row, keys) {
+    for (const k of keys) {
+      if (row[k] !== undefined && row[k] !== '') return row[k];
+    }
+    return '';
+  }
+
+  function parseDateFR(s) {
+    const v = String(s || '').trim();
+    if (!v) return '';
+    let m = v.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+    if (m) return `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;
+    m = v.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})$/);
+    if (m) return `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
+    m = v.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2})$/);
+    if (m) return `19${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
+    return '';
+  }
+
+  function csvEscape(v) {
+    return '"' + String(v === null || v === undefined ? '' : v).replace(/"/g, '""') + '"';
+  }
+
+  function downloadFile(name, content, mime) {
+    const blob = new Blob([content], { type: mime || 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
   /* ---------- DOM helpers ---------- */
   function el(html) {
     const t = document.createElement('template');
@@ -253,6 +322,7 @@
     studentName, studentsOfClass, subjectAverage, termReport, mention, classRanking,
     expectedForStudent, paidForStudent, monthKey, barcode39, attendanceInPeriod,
     conductFor, termPeriod, receiptsTotal, salariesTotal, treasuryBalance,
-    staffById, allStaff, allowedClasses, NOTE_TYPES
+    staffById, allStaff, allowedClasses, parseCSV, pickField, parseDateFR,
+    normKey, csvEscape, downloadFile, NOTE_TYPES
   };
 })();

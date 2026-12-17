@@ -1,8 +1,201 @@
-/* Vue : Élèves (liste, recherche, fiche, ajout, modification) */
+/* Vue : Élèves (liste, recherche, fiche, ajout, modification, import/export CSV) */
 (function () {
   'use strict';
 
   window.Views = window.Views || {};
+
+  const CSV_HEADERS = ['Matricule', 'Prénom', 'Nom', 'Sexe', 'Date de naissance', 'Classe', 'Nom du tuteur', 'Lien de parenté', 'Téléphone', 'Adresse', 'Statut'];
+
+  function toCSV(rows) {
+    return '\uFEFF' + rows.map((r) => r.map(U.csvEscape).join(';')).join('\r\n');
+  }
+
+  function exportCSV() {
+    const d = DB.load();
+    const rows = [CSV_HEADERS];
+    [...d.students].sort((a, b) => U.studentName(a).localeCompare(U.studentName(b), 'fr')).forEach((s) => {
+      rows.push([
+        s.matricule, s.firstName, s.lastName, s.sex, s.birthDate,
+        (U.classById(s.classId) || {}).name || '',
+        s.guardianName || '', s.guardian || '', s.phone || '', s.address || '', s.status || 'actif'
+      ]);
+    });
+    U.downloadFile(`eleves-${U.esc((d.settings.schoolName || 'ecole').replace(/[^a-zA-Z0-9]+/g, '-').toLowerCase())}-${U.todayISO()}.csv`, toCSV(rows), 'text/csv;charset=utf-8');
+    U.toast('Export CSV téléchargé', 'success');
+  }
+
+  function downloadTemplate() {
+    const rows = [CSV_HEADERS,
+      ['2024-0101', 'Moussa', 'Sanogo', 'M', '2012-05-14', '6e A', 'Sanogo Amadou', 'Père', '+223 76 12 34 56', 'Badalabougou', 'actif'],
+      ['2024-0102', 'Oumou', 'Cissé', 'F', '15/06/2013', '5e B', 'Cissé Fatoumata', 'Mère', '+223 66 23 45 67', 'Hamdallaye', 'actif']
+    ];
+    U.downloadFile('modele-import-eleves.csv', toCSV(rows), 'text/csv;charset=utf-8');
+    U.toast('Modèle CSV téléchargé', 'success');
+  }
+
+  function importModal(render) {
+    const d = DB.load();
+    const box = U.el(`<div>
+      <p style="font-size:13px;color:var(--muted);margin-bottom:12px">
+        Importez vos élèves depuis un fichier CSV (Excel → « Enregistrer sous → CSV »).
+        Colonnes reconnues : Matricule, Prénom, Nom, Sexe, Date de naissance, Classe, Nom du tuteur,
+        Lien de parenté, Téléphone, Adresse, Statut. L'ordre des colonnes est libre ; les colonnes
+        inconnues sont ignorées.
+      </p>
+      <div class="form-actions" style="margin-bottom:12px">
+        <button class="btn secondary small" data-template>⬇️ Télécharger le modèle CSV</button>
+      </div>
+      <div class="form-grid">
+        <div class="field">
+          <label>Fichier CSV *</label>
+          <input type="file" name="csvfile" accept=".csv,.txt,text/csv">
+        </div>
+        <div class="field">
+          <label>Frais mensuels des nouvelles classes (FCFA)</label>
+          <input type="number" name="newfee" min="0" step="500" value="0">
+        </div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:6px;margin-top:6px;font-size:13.5px">
+        <label style="display:flex;align-items:center;gap:8px">
+          <input type="checkbox" name="createclasses" checked> Créer automatiquement les classes manquantes
+        </label>
+        <label style="display:flex;align-items:center;gap:8px">
+          <input type="checkbox" name="updateexisting"> Mettre à jour les élèves existants (même matricule) — sinon ils sont ignorés
+        </label>
+      </div>
+      <div id="import-preview" style="margin-top:14px"></div>
+    </div>`);
+
+    box.querySelector('[data-template]').onclick = downloadTemplate;
+
+    box.querySelector('input[name=csvfile]').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const opts = {
+          createClasses: box.querySelector('[name=createclasses]').checked,
+          updateExisting: box.querySelector('[name=updateexisting]').checked,
+          newFee: Number(box.querySelector('[name=newfee]').value) || 0
+        };
+        showImportPreview(box, reader.result, opts, render);
+      };
+      reader.readAsText(file, 'UTF-8');
+    });
+
+    U.openModal('Importer des élèves (CSV)', box);
+  }
+
+  function showImportPreview(box, text, opts, render) {
+    const d = DB.load();
+    const parsed = U.parseCSV(text);
+    if (!parsed.rows.length) {
+      box.querySelector('#import-preview').innerHTML = `<div class="empty">Fichier vide ou illisible.</div>`;
+      return;
+    }
+
+    const normClassMap = {};
+    d.classes.forEach((c) => { normClassMap[U.normKey(c.name)] = c; });
+    const newClasses = [];
+    const matriculeIndex = {};
+    d.students.forEach((s) => { if (s.matricule) matriculeIndex[s.matricule] = s; });
+
+    const toCreate = [], toUpdate = [], errors = [], duplicateSkips = [];
+    parsed.rows.forEach((row, i) => {
+      const line = i + 2;
+      const firstName = U.pickField(row, ['prenom', 'prenoms', 'firstname', 'firstname']);
+      const lastName = U.pickField(row, ['nom', 'nomfamille', 'lastname', 'nomde Famille', 'nomdefamille']);
+      if (!firstName && !lastName) {
+        errors.push(`Ligne ${line} : prénom et nom manquants — ignorée.`);
+        return;
+      }
+      let classId = null;
+      const className = U.pickField(row, ['classe', 'classeactuelle', 'class']);
+      if (className) {
+        const key = U.normKey(className);
+        if (normClassMap[key]) classId = normClassMap[key].id;
+        else if (opts.createClasses) {
+          const c = { id: DB.uid('c'), name: className.trim(), level: '', fee: opts.newFee, mainTeacherId: '' };
+          newClasses.push(c);
+          normClassMap[key] = c;
+          classId = c.id;
+        } else {
+          errors.push(`Ligne ${line} : classe « ${className} » introuvable — activez la création automatique ou créez-la.`);
+          return;
+        }
+      } else {
+        errors.push(`Ligne ${line} : colonne Classe vide — ignorée.`);
+        return;
+      }
+
+      const sexRaw = U.pickField(row, ['sexe', 'genre', 'sex']).toLowerCase();
+      const sex = sexRaw.startsWith('f') ? 'F' : (sexRaw.startsWith('m') ? 'M' : 'M');
+      const birthDate = U.parseDateFR(U.pickField(row, ['datenaissance', 'naissance', 'datedenaissance', 'birthdate']));
+      const statusRaw = U.normKey(U.pickField(row, ['statut', 'status']));
+      const status = statusRaw.includes('rad') ? 'radié' : 'actif';
+
+      const record = {
+        matricule: U.pickField(row, ['matricule', 'matriculeeleve', 'id']),
+        firstName, lastName, sex, birthDate, classId,
+        guardianName: U.pickField(row, ['nomtuteur', 'tuteur', 'nomdututeur', 'parent', 'nomduparent']),
+        guardian: U.pickField(row, ['lienparente', 'lien', 'parente', 'lienparental']),
+        phone: U.pickField(row, ['telephone', 'tel', 'portable', 'telephonetuteur', 'phone']),
+        address: U.pickField(row, ['adresse', 'quartier', 'address']),
+        status
+      };
+
+      if (record.matricule && matriculeIndex[record.matricule]) {
+        if (opts.updateExisting) toUpdate.push({ existing: matriculeIndex[record.matricule], record, line });
+        else duplicateSkips.push(`Ligne ${line} : matricule ${record.matricule} déjà présent — ignorée.`);
+        return;
+      }
+      if (!record.matricule) record.matricule = DB.nextStudentMatricule();
+      toCreate.push(record);
+    });
+
+    const preview = box.querySelector('#import-preview');
+    const sample = toCreate.slice(0, 6);
+    preview.innerHTML = `
+      <div class="grid-stats">
+        <div class="stat"><div class="ico green">➕</div><div><div class="val">${toCreate.length}</div><div class="lbl">À inscrire</div></div></div>
+        <div class="stat"><div class="ico blue">✏️</div><div><div class="val">${toUpdate.length}</div><div class="lbl">À mettre à jour</div></div></div>
+        <div class="stat"><div class="ico gold">🏫</div><div><div class="val">${newClasses.length}</div><div class="lbl">Classes à créer</div></div></div>
+        <div class="stat"><div class="ico red">⚠️</div><div><div class="val">${errors.length}</div><div class="lbl">Lignes en erreur</div></div></div>
+      </div>
+      ${newClasses.length ? `<p style="font-size:13px;margin-bottom:8px"><b>Nouvelles classes :</b> ${U.esc([...new Set(newClasses.map((c) => c.name))].join(', '))}</p>` : ''}
+      ${sample.length ? `
+      <div class="table-wrap" style="box-shadow:none;margin-bottom:10px"><table>
+        <thead><tr><th>Matricule</th><th>Élève</th><th>Classe</th><th>Sexe</th><th>Naissance</th></tr></thead>
+        <tbody>${sample.map((r) => `<tr>
+          <td>${U.esc(r.matricule)}</td><td><b>${U.esc(r.lastName)} ${U.esc(r.firstName)}</b></td>
+          <td>${U.esc((d.classes.concat(newClasses).find((c) => c.id === r.classId) || {}).name || '—')}</td>
+          <td>${r.sex}</td><td>${r.birthDate || '—'}</td></tr>`).join('')}</tbody>
+      </table></div>` : ''}
+      ${errors.length ? `<div class="card" style="background:var(--danger-light);border:none;padding:12px;margin-bottom:10px">
+        <b style="color:var(--danger)">${errors.length} ligne(s) en erreur :</b>
+        <ul style="font-size:12.5px;margin:6px 0 0 18px;color:var(--danger)">${errors.slice(0, 8).map((e) => `<li>${U.esc(e)}</li>`).join('')}${errors.length > 8 ? `<li>… et ${errors.length - 8} autres</li>` : ''}</ul>
+      </div>` : ''}
+      ${duplicateSkips.length ? `<p style="font-size:12.5px;color:var(--warn)">${duplicateSkips.length} doublon(s) ignoré(s) (matricules déjà présents).</p>` : ''}
+      <div class="form-actions">
+        <button class="btn" data-apply ${(toCreate.length + toUpdate.length) ? '' : 'disabled'}>✅ Importer ${toCreate.length + toUpdate.length} élève(s)</button>
+        <button class="btn secondary" data-cancel2>Annuler</button>
+      </div>`;
+
+    preview.querySelector('[data-cancel2]').onclick = U.closeModal;
+    preview.querySelector('[data-apply]').onclick = () => {
+      if (newClasses.length) d.classes.push(...newClasses);
+      toCreate.forEach((r) => {
+        d.students.push({ id: DB.uid('st'), enrolledAt: U.todayISO(), ...r });
+      });
+      toUpdate.forEach(({ existing, record }) => {
+        Object.keys(record).forEach((k) => { if (record[k]) existing[k] = record[k]; });
+      });
+      DB.save();
+      U.closeModal();
+      U.toast(`Import terminé : ${toCreate.length} inscrit(s), ${toUpdate.length} mis à jour, ${newClasses.length} classe(s) créée(s)`, 'success');
+      render();
+    };
+  }
 
   function studentForm(st, onDone) {
     const d = DB.load();
@@ -127,7 +320,11 @@
       view.innerHTML = `
         <div class="page-head">
           <h2>Élèves (${list.length})</h2>
-          <div class="actions"><button class="btn" id="btn-add">＋ Inscrire un élève</button></div>
+          <div class="actions">
+            <button class="btn secondary small" id="btn-export-csv" title="Exporter les élèves en CSV">⬇️ CSV</button>
+            <button class="btn secondary" id="btn-import">⬆️ Importer</button>
+            <button class="btn" id="btn-add">＋ Inscrire un élève</button>
+          </div>
         </div>
         <div class="filters">
           <input type="search" name="q" placeholder="🔍 Rechercher un élève (nom, matricule)…" value="${U.esc(q)}">
@@ -161,6 +358,8 @@
         <div class="card empty"><div class="ico">🧑‍🎓</div><p>Aucun élève trouvé.</p></div>`}`;
 
       view.querySelector('#btn-add').onclick = () => studentForm(null, render);
+      view.querySelector('#btn-import').onclick = () => importModal(render);
+      view.querySelector('#btn-export-csv').onclick = exportCSV;
       view.querySelectorAll('tr[data-id]').forEach((tr) => {
         tr.addEventListener('click', (e) => {
           if (e.target.closest('button')) return;
