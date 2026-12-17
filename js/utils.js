@@ -327,8 +327,16 @@
       .reduce((a, s) => a + (Number(s.amount) || 0), 0);
   }
 
+  function expensesTotal(month) {
+    return (DB.load().expenses || [])
+      .filter((e) => !month || U.monthKey(e.date) === month)
+      .reduce((a, e) => a + (Number(e.amount) || 0), 0);
+  }
+
+  /* Solde automatique : tout encaissement (paiement élève) et tout décaissement
+     (salaires + dépenses) met à jour le solde dès l'enregistrement. */
   function treasuryBalance(month) {
-    return receiptsTotal(month) - salariesTotal(month);
+    return receiptsTotal(month) - salariesTotal(month) - expensesTotal(month);
   }
 
   function staffById(id) { return DB.load().staff.find((p) => p.id === id) || null; }
@@ -478,7 +486,7 @@
     countedTypes, setCountedTypes, gradeConfigKey,
     evalsFor, addEval, removeEval, renameEval,
     expectedForStudent, paidForStudent, monthKey, barcode39, attendanceInPeriod,
-    conductFor, termPeriod, receiptsTotal, salariesTotal, treasuryBalance,
+    conductFor, termPeriod, receiptsTotal, salariesTotal, expensesTotal, treasuryBalance,
     staffById, allStaff, allowedClasses, parseCSV, pickField, parseDateFR,
     normKey, csvEscape, downloadFile, paymentReminder, openWhatsApp, audit
   };

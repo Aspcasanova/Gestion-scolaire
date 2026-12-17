@@ -126,10 +126,14 @@
       view.innerHTML = `
         <div class="page-head">
           <h2>Paiements</h2>
-          <div class="actions"><button class="btn" id="btn-add">＋ Encaisser un paiement</button></div>
+          <div class="actions">
+            <button class="btn" id="btn-add">＋ Encaisser un paiement</button>
+            <button class="btn danger" id="btn-expense">💸 Enregistrer un décaissement</button>
+          </div>
         </div>
 
         <div class="grid-stats">
+          <div class="stat"><div class="ico ${U.treasuryBalance() >= 0 ? 'green' : 'red'}">🏦</div><div><div class="val" style="font-size:15px">${U.fcfa(U.treasuryBalance())}</div><div class="lbl">Solde trésorerie (mis à jour automatiquement)</div></div></div>
           <div class="stat"><div class="ico green">💰</div><div><div class="val" style="font-size:15px">${U.fcfa(total)}</div><div class="lbl">${shown.length} paiement(s) affiché(s)</div></div></div>
           <div class="stat"><div class="ico red">⚠️</div><div><div class="val">${debtors.length}</div><div class="lbl">Élèves avec solde impayé</div></div></div>
           <div class="stat"><div class="ico red">💸</div><div><div class="val" style="font-size:15px">${U.fcfa(debtors.reduce((a, r) => a + r.balance, 0))}</div><div class="lbl">Total impayé</div></div></div>
@@ -182,9 +186,41 @@
               <td><button class="btn small" data-remind="${r.s.id}" ${r.s.phone ? '' : 'disabled title="Aucun téléphone tuteur"'}>📤 Relance</button></td>
             </tr>`).join('')}
           </tbody>
-        </table></div>` : `<div class="card empty"><div class="ico">🎉</div><p>Tous les élèves sont à jour de paiement.</p></div>`}`;
+        </table></div>` : `<div class="card empty"><div class="ico">🎉</div><p>Tous les élèves sont à jour de paiement.</p></div>`}
+
+        <div class="page-head" style="margin-top:26px">
+          <h2>💸 Décaissements (dépenses)</h2>
+        </div>
+        ${(d.expenses || []).length ? `
+        <div class="table-wrap"><table>
+          <thead><tr><th>Date</th><th>Libellé</th><th>Catégorie</th><th>Montant</th><th></th></tr></thead>
+          <tbody>
+            ${d.expenses.slice().sort((a, b) => (b.date || '').localeCompare(a.date || '')).map((x) => `<tr>
+              <td>${U.fmtDate(x.date)}</td>
+              <td><b>${U.esc(x.label)}</b></td>
+              <td><span class="badge muted">${U.esc(x.category || '—')}</span></td>
+              <td style="font-weight:600;color:var(--danger)">${U.fcfa(x.amount)}</td>
+              <td><button class="btn small danger" data-xdel="${x.id}">🗑️</button></td>
+            </tr>`).join('')}
+          </tbody>
+        </table></div>` : `<div class="card empty"><div class="ico">💸</div><p>Aucun décaissement enregistré. Chaque décaissement est déduit automatiquement du solde.</p></div>`}`;
 
       view.querySelector('#btn-add').onclick = () => paymentForm(render);
+      view.querySelector('#btn-expense').onclick = () => expenseForm(render);
+      view.querySelectorAll('[data-xdel]').forEach((b) => {
+        b.onclick = () => {
+          const x = d.expenses.find((e) => e.id === b.dataset.xdel);
+          U.confirmDialog(`Supprimer le décaissement « ${x.label} » (${U.fcfa(x.amount)}) ? Le solde sera recalculé.`, () => {
+            const db = DB.load();
+            db.expenses = db.expenses.filter((e) => e.id !== x.id);
+            DB.save();
+            U.audit('Suppression', `Décaissement supprimé : ${x.label} (${U.fcfa(x.amount)})`);
+            U.toast('Décaissement supprimé — solde recalculé', 'success');
+            render();
+          });
+        };
+      });
+
       view.querySelectorAll('[data-receipt]').forEach((b) => {
         b.onclick = () => printReceipt(b.dataset.receipt, render);
       });
@@ -219,6 +255,47 @@
       view.querySelectorAll('.filters select, .filters input').forEach((f) => {
         f.addEventListener('change', render);
       });
+    }
+
+    /* Décaissement : toute sortie déduit automatiquement le solde de trésorerie */
+    const EXPENSE_CATS = ['Fonctionnement', 'Électricité / Eau', 'Réparation', 'Fournitures', 'Transport', 'Cantine', 'Événement', 'Autre'];
+    function expenseForm(render) {
+      const box = U.el(`<div>
+        <form>
+          <div class="form-grid">
+            ${U.fieldHTML('Libellé *', `<input name="label" required placeholder="Achat de craies, facture EDM…">`)}
+            ${U.fieldHTML('Catégorie', `<select name="category">${EXPENSE_CATS.map((c) => `<option>${c}</option>`).join('')}</select>`)}
+            ${U.fieldHTML('Montant (FCFA) *', `<input name="amount" type="number" min="0" step="500" required>`)}
+            ${U.fieldHTML('Date *', `<input name="date" type="date" required value="${U.todayISO()}">`)}
+          </div>
+          <p style="font-size:12.5px;color:var(--muted)">Ce décaissement sera déduit automatiquement du solde de trésorerie.</p>
+          <div class="form-actions">
+            <button class="btn danger" type="submit">💸 Enregistrer le décaissement</button>
+            <button class="btn secondary" type="button" data-cancel>Annuler</button>
+          </div>
+        </form>
+      </div>`);
+      box.querySelector('[data-cancel]').onclick = U.closeModal;
+      box.querySelector('form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const data = Object.fromEntries(new FormData(e.target).entries());
+        const db = DB.load();
+        if (!db.expenses) db.expenses = [];
+        const rec = {
+          id: DB.uid('e'),
+          label: data.label.trim(),
+          category: data.category,
+          amount: Number(data.amount) || 0,
+          date: data.date
+        };
+        db.expenses.push(rec);
+        DB.save();
+        U.audit('Paiement', `Décaissement : ${rec.label} (${U.fcfa(rec.amount)})`);
+        U.closeModal();
+        U.toast(`Décaissement enregistré — solde mis à jour : ${U.fcfa(U.treasuryBalance())}`, 'success');
+        render();
+      });
+      U.openModal('Enregistrer un décaissement', box);
     }
 
     /* Relance groupée : une fenêtre WhatsApp par famille, à envoyer une par une */

@@ -30,7 +30,7 @@
 
   const emptySchoolData = () => ({
     classes: [], subjects: [], teachers: [], staff: [],
-    students: [], grades: [], conduct: [], attendance: [],
+    students: [], grades: [], conduct: [], attendance: [], expenses: [],
     payments: [], salaries: [], timetable: [],
     counters: { student: 0, receipt: 0, salary: 0 }
   });
