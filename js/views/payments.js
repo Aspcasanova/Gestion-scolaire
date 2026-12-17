@@ -48,6 +48,7 @@
       db.payments.push({ id: DB.uid('p'), ...data });
       DB.save();
       U.toast(`Paiement de ${U.fcfa(data.amount)} encaissé (reçu ${data.receiptNo})`, 'success');
+      U.audit('Paiement', `Encaissement ${U.fcfa(data.amount)} (reçu ${data.receiptNo}) — ${U.studentName(U.studentById(data.studentId)) || 'élève inconnu'}`);
       U.closeModal();
       onDone();
       printReceipt(db.payments[db.payments.length - 1].id, onDone);
@@ -195,6 +196,7 @@
             db.payments = db.payments.filter((x) => x.id !== p.id);
             DB.save();
             U.toast('Paiement supprimé', 'success');
+            U.audit('Suppression', `Paiement supprimé (reçu ${p.receiptNo || '—'}, ${U.fcfa(p.amount)})`);
             render();
           });
         };

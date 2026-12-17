@@ -31,6 +31,7 @@
       db.timetable.push({ id: DB.uid('tt'), classId, ...data });
       DB.save();
       U.toast('Créneau ajouté', 'success');
+      U.audit('Modification', `Emploi du temps : créneau ajouté`);
       U.closeModal();
       onDone();
     });
@@ -94,6 +95,7 @@
           db.timetable = db.timetable.filter((s) => s.id !== b.dataset.slot);
           DB.save();
           U.toast('Créneau supprimé', 'success');
+          U.audit('Modification', `Emploi du temps : créneau supprimé`);
           render();
         };
       });

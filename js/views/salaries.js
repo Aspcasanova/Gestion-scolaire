@@ -48,6 +48,7 @@
       DB.load().salaries.push(record);
       DB.save();
       U.toast(`Salaire de ${U.fcfa(data.amount)} payé à ${person.name} — déduit de la trésorerie`, 'success');
+      U.audit('Salaire', `Versement ${U.fcfa(data.amount)} à ${person.name} (reçu ${data.receiptNo || '—'}) par ${DB.getSession() ? DB.getSession().name : '—'}`);
       U.closeModal();
       onDone();
       printSalaryReceipt(record.id, onDone);
@@ -198,6 +199,7 @@
             db.salaries = db.salaries.filter((x) => x.id !== s.id);
             DB.save();
             U.toast('Versement supprimé — trésorerie recalculée', 'success');
+            U.audit('Suppression', `Versement de salaire supprimé (${U.fcfa(p.amount)})`);
             render();
           });
         };

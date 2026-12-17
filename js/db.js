@@ -199,6 +199,27 @@
     activeId = null; activeCache = null;
   }
 
+  /* ---------- Journal d'audit : sessions et modifications ---------- */
+  function audit(action, details) {
+    const p = loadPlatform();
+    p.auditLogs = p.auditLogs || [];
+    const sess = getSession();
+    p.auditLogs.unshift({
+      id: uid('a'),
+      at: Date.now(),
+      username: (sess && sess.username) || 'système',
+      name: (sess && sess.name) || 'Système',
+      role: (sess && sess.role) || '—',
+      schoolId: (sess && sess.activeSchoolId) || null,
+      action: String(action || ''),
+      details: String(details || '')
+    });
+    if (p.auditLogs.length > 800) p.auditLogs.length = 800;
+    savePlatform();
+  }
+
+  function auditLogs() { return (loadPlatform().auditLogs || []).slice(); }
+
   /* ---------- Utilisateurs ---------- */
   function users() { return loadPlatform().users || []; }
 
@@ -385,7 +406,7 @@
   window.DB = {
     ROLES, load, save, loadSchool, savePlatform, platform: loadPlatform,
     createSchool, setSchoolStatus, revokeSchoolAccess, deleteSchool, schools, allowedSchools, setActiveSchool,
-    users, createUser, activateUser, getSession, setSession,
+    users, createUser, activateUser, audit, auditLogs, getSession, setSession,
     nextStudentMatricule, nextReceiptNo, nextSalaryReceiptNo, uid,
     reset: () => {
       Object.keys(localStorage).filter((k) => k.startsWith('gs_')).forEach((k) => localStorage.removeItem(k));

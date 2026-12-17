@@ -32,8 +32,8 @@
       const data = Object.fromEntries(new FormData(e.target).entries());
       data.fee = Number(data.fee) || 0;
       const db = DB.load();
-      if (c) { Object.assign(c, data); U.toast('Classe mise à jour', 'success'); }
-      else { db.classes.push({ id: DB.uid('c'), ...data }); U.toast('Classe créée', 'success'); }
+      if (c) { Object.assign(c, data); U.toast('Classe mise à jour', 'success'); U.audit('Modification', `Classe ${data.name} mise à jour`); }
+      else { db.classes.push({ id: DB.uid('c'), ...data }); U.toast('Classe créée', 'success'); U.audit('Création', `Classe ${data.name} créée`); }
       DB.save();
       U.closeModal();
       onDone();
@@ -60,8 +60,8 @@
       const data = Object.fromEntries(new FormData(e.target).entries());
       data.coefficient = Number(data.coefficient) || 1;
       const db = DB.load();
-      if (s) { Object.assign(s, data); U.toast('Matière mise à jour', 'success'); }
-      else { db.subjects.push({ id: DB.uid('s'), ...data }); U.toast('Matière ajoutée', 'success'); }
+      if (s) { Object.assign(s, data); U.toast('Matière mise à jour', 'success'); U.audit('Modification', `Matière ${data.name} mise à jour`); }
+      else { db.subjects.push({ id: DB.uid('s'), ...data }); U.toast('Matière ajoutée', 'success'); U.audit('Création', `Matière ${data.name} ajoutée`); }
       DB.save();
       U.closeModal();
       onDone();
@@ -137,6 +137,7 @@
               db.timetable = db.timetable.filter((s) => s.classId !== c.id);
               DB.save();
               U.toast('Classe supprimée', 'success');
+              U.audit('Suppression', `Classe supprimée`);
               render();
             });
         };
@@ -154,6 +155,7 @@
             db.timetable = db.timetable.filter((tt) => tt.subjectId !== s.id);
             DB.save();
             U.toast('Matière supprimée', 'success');
+            U.audit('Suppression', `Matière supprimée`);
             render();
           });
         };

@@ -1,4 +1,4 @@
-const CACHE_NAME = "kalanko-v16";
+const CACHE_NAME = "kalanko-v17";
 const ASSETS = [
   './',
   './index.html',

@@ -193,6 +193,7 @@
       DB.save();
       U.closeModal();
       U.toast(`Import terminé : ${toCreate.length} inscrit(s), ${toUpdate.length} mis à jour, ${newClasses.length} classe(s) créée(s)`, 'success');
+        U.audit('Import', `Import CSV élèves : ${toCreate.length} inscrit(s), ${toUpdate.length} mis à jour`);
       render();
     };
   }
@@ -237,9 +238,11 @@
       if (st) {
         Object.assign(st, data);
         U.toast('Élève mis à jour', 'success');
+        U.audit('Modification', `Élève ${data.firstName} ${data.lastName} mis à jour`);
       } else {
         db.students.push({ id: DB.uid('st'), enrolledAt: U.todayISO(), ...data });
         U.toast('Élève inscrit avec succès', 'success');
+        U.audit('Création', `Inscription de ${data.firstName} ${data.lastName}`);
       }
       DB.save();
       U.closeModal();
@@ -295,6 +298,7 @@
         db.attendance = db.attendance.filter((a) => a.studentId !== id);
         DB.save();
         U.toast('Élève supprimé', 'success');
+        U.audit('Suppression', `Élève ${U.studentName(st)} supprimé`);
         rerender();
       });
     };
@@ -389,6 +393,7 @@
             db.attendance = db.attendance.filter((a) => a.studentId !== st.id);
             DB.save();
             U.toast('Élève supprimé', 'success');
+            U.audit('Suppression', `Élève ${U.studentName(st)} supprimé`);
             render();
           });
         };

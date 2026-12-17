@@ -23,6 +23,7 @@
     'emploi': { title: 'Emploi du temps', ico: '🕐', render: () => Views.timetable, roles: [...DIRECTION, 'enseignant', 'surveillant'] },
     'cartes': { title: 'Cartes scolaires', ico: '🪪', render: () => Views.idcards, roles: [...DIRECTION, 'surveillant'] },
     'parametres': { title: 'Paramètres', ico: '⚙️', render: () => Views.settings, roles: DIRECTION },
+    'journal': { title: 'Historique', ico: '📜', render: () => Views.journal, roles: DIRECTION },
     'etablissements': { title: 'Mes établissements', ico: '🌐', render: () => Views.etablissements, roles: ['promoteur'] }
   };
 
@@ -96,6 +97,7 @@
     const sess = DB.getSession();
     mySessionToken = sess ? sess.token : null;
     startSessionWatcher();
+    DB.audit('Connexion', `${user.name} (@${user.username}) — ${U.esc(ROLE_LABELS[user.role] || user.role)}`);
     U.toast(`Bienvenue, ${user.name} !`, 'success');
     renderApp();
     navigate('dashboard');
@@ -127,6 +129,7 @@
   }
 
   function forceLogout(msg) {
+    DB.audit('Session fermée', msg);
     mySessionToken = null;
     DB.setSession(null);
     U.toast(msg, 'error');
@@ -175,6 +178,7 @@
   }
 
   function logout() {
+    DB.audit('Déconnexion', 'Fermeture volontaire de session');
     mySessionToken = null;
     DB.setSession(null);
     location.hash = '';

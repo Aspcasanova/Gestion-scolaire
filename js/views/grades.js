@@ -205,6 +205,7 @@
       DB.save();
       U.closeModal();
       U.toast(`Import terminé : ${toWrite.length} note(s), ${newSubjects.length} matière(s), ${new Set(newEvals.map((e) => e.subjectId + '|' + e.label)).size} évaluation(s) créée(s)`, 'success');
+      U.audit('Import', `Import CSV notes : ${toWrite.length} note(s) enregistrée(s)`);
       render();
     };
   }
@@ -310,6 +311,7 @@
         [...view.querySelectorAll('input[data-counted]:checked')].map((c) => c.dataset.counted));
       DB.save();
       U.toast('Notes enregistrées', 'success');
+      U.audit('Modification', `Notes saisies — ${(U.classById(classId) || {}).name || 'classe'} / ${(U.subjectById(subjectId) || {}).name || 'matière'}`);
       render();
     };
   }

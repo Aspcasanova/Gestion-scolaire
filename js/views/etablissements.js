@@ -191,6 +191,7 @@
               : `Réactiver « ${App.schoolName(s.id)} » ?`,
             () => {
               DB.setSchoolStatus(s.id, target);
+              DB.audit(target === 'active' ? 'Modification' : 'Sécurité', `Établissement « ${App.schoolName(s.id)} » ${target === 'active' ? 'réactivé' : 'suspendu'}`);
               U.toast('Établissement ' + (target === 'active' ? 'réactivé' : 'suspendu'), 'success');
               render();
             });
@@ -203,6 +204,7 @@
             `🚫 Révoquer tous les accès de « ${App.schoolName(s.id)} » ?\nToutes les sessions ouvertes seront déconnectées immédiatement ; chaque utilisateur devra se reconnecter. Les données sont conservées.`,
             () => {
               DB.revokeSchoolAccess(s.id);
+              DB.audit('Sécurité', `Accès révoqués pour l'établissement « ${App.schoolName(s.id)} » — toutes sessions déconnectées`);
               U.toast('Accès révoqués : toutes les sessions de cet établissement sont déconnectées', 'success');
               render();
             });

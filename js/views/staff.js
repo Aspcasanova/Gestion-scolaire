@@ -35,8 +35,8 @@
       const data = Object.fromEntries(new FormData(e.target).entries());
       if (data.salary) data.salary = Number(data.salary);
       const db = DB.load();
-      if (p) { Object.assign(p, data); U.toast('Membre du personnel mis à jour', 'success'); }
-      else { db.staff.push({ id: DB.uid('p'), ...data }); U.toast('Membre du personnel ajouté', 'success'); }
+      if (p) { Object.assign(p, data); U.toast('Membre du personnel mis à jour', 'success'); U.audit('Modification', `Personnel ${data.lastName || ''} ${data.firstName || ''} mis à jour`); }
+      else { db.staff.push({ id: DB.uid('p'), ...data }); U.toast('Membre du personnel ajouté', 'success'); U.audit('Création', `Personnel ${data.lastName || ''} ${data.firstName || ''} ajouté`); }
       DB.save();
       U.closeModal();
       onDone();
@@ -93,6 +93,7 @@
             db.staff = db.staff.filter((x) => x.id !== p.id);
             DB.save();
             U.toast('Membre du personnel supprimé', 'success');
+            U.audit('Suppression', `Membre du personnel ${p.lastName || ''} ${p.firstName || ''} supprimé`);
             render();
           });
         };

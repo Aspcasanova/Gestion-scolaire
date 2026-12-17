@@ -97,6 +97,7 @@
         Object.assign(db.settings, Object.fromEntries(new FormData(e.target).entries()));
         DB.save();
         U.toast('Paramètres enregistrés', 'success');
+        U.audit('Modification', 'Paramètres de l\'établissement mis à jour');
         App.renderApp();
         App.navigate('parametres');
       });
@@ -176,10 +177,11 @@
             role: data.role, schoolIds, linkId: data.linkId || null
           };
           if (setupCode) record.setupCode = setupCode;
-          if (u) { Object.assign(u, record); if (u.pass) delete u.setupCode; U.toast('Utilisateur mis à jour', 'success'); }
+          if (u) { Object.assign(u, record); if (u.pass) delete u.setupCode; U.toast('Utilisateur mis à jour', 'success'); U.audit('Modification', `Utilisateur @${record.username} (${record.name}) mis à jour`); }
           else {
             DB.createUser(record);
             U.toast('Utilisateur ajouté', 'success');
+            U.audit('Création', `Utilisateur @${record.username} (${record.name}) créé${record.setupCode ? ' — invitation WhatsApp' : ''}`);
           }
           DB.savePlatform();
           U.closeModal();
@@ -238,6 +240,7 @@
             DB.users().splice(DB.users().indexOf(u), 1);
             DB.savePlatform();
             U.toast('Utilisateur supprimé', 'success');
+            U.audit('Suppression', `Utilisateur @${u.username} (${u.name}) supprimé`);
             render();
           });
         };

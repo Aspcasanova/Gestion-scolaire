@@ -28,8 +28,8 @@
       const data = Object.fromEntries(new FormData(e.target).entries());
       if (data.salary) data.salary = Number(data.salary);
       const db = DB.load();
-      if (t) { Object.assign(t, data); U.toast('Enseignant mis à jour', 'success'); }
-      else { db.teachers.push({ id: DB.uid('t'), ...data }); U.toast('Enseignant ajouté', 'success'); }
+      if (t) { Object.assign(t, data); U.toast('Enseignant mis à jour', 'success'); U.audit('Modification', `Enseignant ${data.lastName} ${data.firstName} mis à jour`); }
+      else { db.teachers.push({ id: DB.uid('t'), ...data }); U.toast('Enseignant ajouté', 'success'); U.audit('Création', `Enseignant ${data.lastName} ${data.firstName} ajouté`); }
       DB.save();
       U.closeModal();
       onDone();
@@ -78,6 +78,7 @@
             db.timetable.forEach((s) => { if (s.teacherId === t.id) s.teacherId = null; });
             DB.save();
             U.toast('Enseignant supprimé', 'success');
+            U.audit('Suppression', `Enseignant ${t.lastName} ${t.firstName} supprimé`);
             render();
           });
         };

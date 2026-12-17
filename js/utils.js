@@ -231,6 +231,11 @@
 
   function monthKey(iso) { return (iso || '').slice(0, 7); }
 
+  /* ---------- Journal d'audit ---------- */
+  function audit(action, details) {
+    if (DB.audit) DB.audit(action, details);
+  }
+
   /* ---------- Relance WhatsApp des impayés ---------- */
   function paymentReminder(studentId) {
     const st = studentById(studentId);
@@ -475,6 +480,6 @@
     expectedForStudent, paidForStudent, monthKey, barcode39, attendanceInPeriod,
     conductFor, termPeriod, receiptsTotal, salariesTotal, treasuryBalance,
     staffById, allStaff, allowedClasses, parseCSV, pickField, parseDateFR,
-    normKey, csvEscape, downloadFile, paymentReminder, openWhatsApp
+    normKey, csvEscape, downloadFile, paymentReminder, openWhatsApp, audit
   };
 })();
