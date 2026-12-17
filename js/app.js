@@ -125,6 +125,9 @@
     }
     setActiveNav(key);
     view.innerHTML = '';
+    view.classList.remove('page-enter');
+    void view.offsetWidth;
+    view.classList.add('page-enter');
     r.render()(view, params);
     document.title = `${r.title} — Gestion Scolaire`;
   }

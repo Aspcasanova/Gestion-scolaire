@@ -1,4 +1,4 @@
-/* Vue : Tableau de bord */
+/* Vue : Tableau de bord — KPI animés, graphiques, trésorerie */
 (function () {
   'use strict';
 
@@ -22,7 +22,23 @@
 
     const todayISO = U.todayISO();
     const todayAtt = d.attendance.filter((a) => a.date === todayISO);
-    const absents = todayAtt.filter((a) => a.status === 'absent').length;
+    const attCounts = {
+      present: todayAtt.filter((a) => a.status === 'present').length,
+      retard: todayAtt.filter((a) => a.status === 'retard').length,
+      absent: todayAtt.filter((a) => a.status === 'absent').length
+    };
+
+    /* Recettes des 6 derniers mois */
+    const monthLabels = [];
+    const monthValues = [];
+    for (let i = 5; i >= 0; i--) {
+      const dt = new Date();
+      dt.setDate(1);
+      dt.setMonth(dt.getMonth() - i);
+      const key = dt.toISOString().slice(0, 7);
+      monthLabels.push(dt.toLocaleDateString('fr-FR', { month: 'short' }));
+      monthValues.push(d.payments.filter((p) => U.monthKey(p.date) === key).reduce((a, p) => a + (Number(p.amount) || 0), 0));
+    }
 
     const lastPayments = [...d.payments]
       .sort((a, b) => (b.date || '').localeCompare(a.date || ''))
@@ -35,39 +51,55 @@
       </div>
 
       <div class="grid-stats">
-        <div class="stat"><div class="ico green">🧑‍🎓</div><div><div class="val">${activeStudents.length}</div><div class="lbl">Élèves inscrits</div></div></div>
-        <div class="stat"><div class="ico blue">👨‍🏫</div><div><div class="val">${d.teachers.length}</div><div class="lbl">Enseignants</div></div></div>
-        <div class="stat"><div class="ico blue">🧑‍💼</div><div><div class="val">${(d.staff || []).length}</div><div class="lbl">Personnel</div></div></div>
-        <div class="stat"><div class="ico gold">🏫</div><div><div class="val">${d.classes.length}</div><div class="lbl">Classes</div></div></div>
-        <div class="stat"><div class="ico green">💰</div><div><div class="val" style="font-size:15px">${U.fcfa(monthRevenue)}</div><div class="lbl">Recettes du mois</div></div></div>
-        <div class="stat"><div class="ico red">⚠️</div><div><div class="val" style="font-size:15px">${U.fcfa(unpaid)}</div><div class="lbl">Scolarité impayée</div></div></div>
-        <div class="stat"><div class="ico blue">✅</div><div><div class="val">${absents}</div><div class="lbl">Absents aujourd'hui</div></div></div>
+        <div class="stat"><div class="ico green">🧑‍🎓</div><div><div class="val" data-count="${activeStudents.length}">0</div><div class="lbl">Élèves inscrits</div></div></div>
+        <div class="stat"><div class="ico gold">💰</div><div><div class="val" data-count="${monthRevenue}" data-suffix=" F">0</div><div class="lbl">Recettes du mois</div></div></div>
+        <div class="stat"><div class="ico blue">🏦</div><div><div class="val" data-count="${U.treasuryBalance()}" data-suffix=" F">0</div><div class="lbl">Solde trésorerie</div></div></div>
+        <div class="stat"><div class="ico red">⚠️</div><div><div class="val" data-count="${attCounts.absent}">0</div><div class="lbl">Absents aujourd'hui</div></div></div>
       </div>
 
-      <div class="card">
-        <h3>Progression du recouvrement (${recovery}%)</h3>
-        <div style="background:var(--bg);border-radius:999px;height:14px;overflow:hidden">
-          <div style="width:${Math.min(100, recovery)}%;height:100%;background:linear-gradient(90deg,var(--green),var(--gold));transition:width .4s"></div>
+      <div class="card chart-card">
+        <h3>📈 Recettes des 6 derniers mois</h3>
+        ${Charts.area({ labels: monthLabels, values: monthValues, color: '#0b7a3e', format: Charts.fcfaShort })}
+      </div>
+
+      <div class="chart-duo">
+        <div class="card chart-card">
+          <h3>✅ Présences du jour</h3>
+          ${Charts.donut({
+            slices: [
+              { label: 'Présents', value: attCounts.present, color: '#1e8449' },
+              { label: 'Retards', value: attCounts.retard, color: '#d4af37' },
+              { label: 'Absents', value: attCounts.absent, color: '#c0392b' }
+            ],
+            centerValue: String(todayAtt.length),
+            centerLabel: 'pointages'
+          })}
         </div>
-        <p style="margin-top:8px;font-size:12.5px;color:var(--muted)">
-          Encaissé ${U.fcfa(paid)} sur un attendu de ${U.fcfa(expected)} (9 mensualités × frais de classe + inscription non inclus).
-        </p>
+        <div class="card chart-card">
+          <h3>🏫 Effectifs par classe</h3>
+          ${Charts.bars({
+            labels: d.classes.map((c) => c.name),
+            values: d.classes.map((c) => U.studentsOfClass(c.id).length),
+            color: '#0b7a3e'
+          })}
+        </div>
       </div>
 
       <div class="card">
-        <h3>🏦 Trésorerie</h3>
+        <h3>🏦 Trésorerie & recouvrement (${recovery}%)</h3>
         <div class="moyenne-box">
-          <div class="m-item"><div class="v" style="font-size:16px">${U.fcfa(U.receiptsTotal())}</div><div class="l">Recettes totales (scolarité)</div></div>
+          <div class="m-item"><div class="v" style="font-size:16px">${U.fcfa(U.receiptsTotal())}</div><div class="l">Recettes totales</div></div>
           <div class="m-item"><div class="v" style="font-size:16px;color:var(--danger)">${U.fcfa(U.salariesTotal())}</div><div class="l">Salaires versés</div></div>
           <div class="m-item"><div class="v" style="font-size:16px;color:${U.treasuryBalance() >= 0 ? 'var(--ok)' : 'var(--danger)'}">${U.fcfa(U.treasuryBalance())}</div><div class="l">Solde disponible</div></div>
+          <div class="m-item"><div class="v" style="font-size:16px">${U.fcfa(unpaid)}</div><div class="l">Scolarité impayée</div></div>
         </div>
-        <p style="font-size:12.5px;color:var(--muted)">
-          Le solde est calculé automatiquement : chaque salaire payé dans « Salaires » est déduit des recettes.
-        </p>
+        <div style="background:var(--bg);border-radius:999px;height:14px;overflow:hidden">
+          <div style="width:${Math.min(100, recovery)}%;height:100%;background:linear-gradient(90deg,var(--green),var(--gold));border-radius:999px;transition:width .6s"></div>
+        </div>
       </div>
 
       <div class="card">
-        <h3>Derniers paiements</h3>
+        <h3>🧾 Derniers paiements</h3>
         ${lastPayments.length ? `
           <div class="table-wrap" style="box-shadow:none"><table>
             <thead><tr><th>Élève</th><th>Date</th><th>Type</th><th>Montant</th></tr></thead>
@@ -78,26 +110,13 @@
                   <td>${U.esc(U.studentName(st))}</td>
                   <td>${U.fmtDate(p.date)}</td>
                   <td><span class="badge muted">${U.esc(p.type)}</span></td>
-                  <td style="font-weight:600">${U.fcfa(p.amount)}</td>
+                  <td style="font-weight:700">${U.fcfa(p.amount)}</td>
                 </tr>`;
               }).join('')}
             </tbody>
           </table></div>` : `<div class="empty"><div class="ico">💳</div>Aucun paiement enregistré.</div>`}
-      </div>
-
-      <div class="card">
-        <h3>Effectifs par classe</h3>
-        <div class="table-wrap" style="box-shadow:none"><table>
-          <thead><tr><th>Classe</th><th>Niveau</th><th>Effectif</th><th>Frais mensuels</th></tr></thead>
-          <tbody>
-            ${d.classes.map((c) => `<tr>
-              <td><b>${U.esc(c.name)}</b></td>
-              <td>${U.esc(c.level)}</td>
-              <td>${U.studentsOfClass(c.id).length}</td>
-              <td>${U.fcfa(c.fee)}</td>
-            </tr>`).join('')}
-          </tbody>
-        </table></div>
       </div>`;
+
+    Charts.animateCounters(view);
   };
 })();
