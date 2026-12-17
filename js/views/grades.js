@@ -383,6 +383,106 @@
     view.querySelector('[data-print]').onclick = () => window.print();
   }
 
+  /* Calendrier des compositions et trimestres (ex. 6e année) :
+     dates créées, fixées et modifiables par le professeur et la direction. */
+  function compoCalendarCard(d, render) {
+    const items = (d.compoCalendar || []).slice().sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+    return `
+      <div class="card">
+        <h3>📅 Calendrier des compositions & trimestres</h3>
+        <p style="font-size:13px;color:var(--muted);margin-bottom:10px">
+          Fixez les dates des compositions et des trimestres (utile pour la 6ᵉ année notamment).
+          Créables et modifiables à tout moment par le professeur et la direction.
+        </p>
+        <div class="form-actions" style="margin-bottom:12px">
+          <button class="btn" id="btn-add-compo">➕ Fixer une date</button>
+        </div>
+        ${items.length ? `
+        <div class="table-wrap" style="box-shadow:none"><table>
+          <thead><tr><th>Date</th><th>Évaluation</th><th>Trimestre</th><th>Classes</th><th></th></tr></thead>
+          <tbody>
+            ${items.map((it) => `<tr>
+              <td><b>${U.fmtDate(it.date)}</b></td>
+              <td>${U.esc(it.label)}</td>
+              <td><span class="badge muted">${U.esc(d.settings.terms[it.term - 1] || 'Trimestre ' + it.term)}</span></td>
+              <td>${it.classIds && it.classIds.length
+                ? U.esc(it.classIds.map((id) => (U.classById(id) || {}).name).filter(Boolean).join(', '))
+                : 'Toutes les classes'}</td>
+              <td style="white-space:nowrap">
+                <button class="btn secondary small" data-compo-edit="${it.id}">✏️</button>
+                <button class="btn danger small" data-compo-del="${it.id}">🗑️</button>
+              </td>
+            </tr>`).join('')}
+          </tbody>
+        </table></div>` : `<div class="empty">Aucune date fixée. Cliquez sur « ➕ Fixer une date » pour commencer.</div>`}
+      </div>`;
+  }
+
+  function bindCompoCalendar(view, render) {
+    const addBtn = view.querySelector('#btn-add-compo');
+    if (!addBtn) return;
+    addBtn.onclick = () => compoForm(null, render);
+    view.querySelectorAll('[data-compo-edit]').forEach((b) => {
+      b.onclick = () => compoForm(b.dataset.compoEdit, render);
+    });
+    view.querySelectorAll('[data-compo-del]').forEach((b) => {
+      b.onclick = () => {
+        const d = DB.load();
+        const it = (d.compoCalendar || []).find((x) => x.id === b.dataset.compoDel);
+        U.confirmDialog(`Supprimer la date « ${it ? it.label : ''} » du calendrier ?`, () => {
+          d.compoCalendar = (d.compoCalendar || []).filter((x) => x.id !== b.dataset.compoDel);
+          DB.save();
+          U.toast('Date supprimée', 'success');
+          render();
+        });
+      };
+    });
+  }
+
+  function compoForm(id, render) {
+    const d = DB.load();
+    const it = id ? (d.compoCalendar || []).find((x) => x.id === id) : null;
+    const box = U.el(`<div>
+      <form>
+        <div class="form-grid">
+          ${U.fieldHTML('Évaluation *', `<input name="label" required placeholder="Composition 1, Examen de trimestre…" value="${U.esc(it && it.label)}">`)}
+          ${U.fieldHTML('Date *', `<input name="date" type="date" required value="${it ? it.date : ''}">`)}
+          ${U.fieldHTML('Trimestre *', `<select name="term">${d.settings.terms.map((t, i) => `<option value="${i + 1}" ${it && it.term === i + 1 ? 'selected' : ''}>${U.esc(t)}</option>`).join('')}</select>`)}
+        </div>
+        <div class="field"><label>Classes concernées (rien = toutes)</label>
+          <div style="display:flex;flex-wrap:wrap;gap:10px;font-size:13.5px">
+            ${d.classes.map((c) => `<label style="display:flex;align-items:center;gap:6px;cursor:pointer">
+              <input type="checkbox" name="cls" value="${c.id}" ${it && (it.classIds || []).includes(c.id) ? 'checked' : ''}> ${U.esc(c.name)}</label>`).join('') || '<span style="color:var(--muted)">Aucune classe</span>'}
+          </div>
+        </div>
+        <div class="form-actions">
+          <button class="btn" type="submit">${it ? 'Enregistrer' : 'Fixer la date'}</button>
+          <button class="btn secondary" type="button" data-cancel>Annuler</button>
+        </div>
+      </form>
+    </div>`);
+    box.querySelector('[data-cancel]').onclick = U.closeModal;
+    box.querySelector('form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const data = Object.fromEntries(new FormData(e.target).entries());
+      const entry = {
+        id: it ? it.id : DB.uid('cal'),
+        label: data.label.trim(),
+        date: data.date,
+        term: Number(data.term),
+        classIds: [...box.querySelectorAll('input[name=cls]:checked')].map((c) => c.value)
+      };
+      if (!d.compoCalendar) d.compoCalendar = [];
+      if (it) Object.assign(it, entry);
+      else d.compoCalendar.push(entry);
+      DB.save();
+      U.closeModal();
+      U.toast(it ? 'Date modifiée' : 'Date fixée', 'success');
+      render();
+    });
+    U.openModal(it ? 'Modifier la date' : 'Fixer une date', box);
+  }
+
   Views.grades = function (view) {
     const d = DB.load();
 
@@ -418,7 +518,8 @@
             ${U.fieldHTML('Trimestre', `<select name="cterm">${d.settings.terms.map((t, i) => `<option value="${i + 1}">${U.esc(t)}</option>`).join('')}</select>`)}
           </div>
           <div id="conduct-list" style="margin-top:12px"></div>
-        </div>`;
+        </div>
+        ${compoCalendarCard(d, render)}`;
 
       const bs = view.querySelector('[name=bclass]');
       const bt = view.querySelector('[name=bterm]');
@@ -516,6 +617,8 @@
 
       const impBtn = view.querySelector('#btn-import-notes');
       if (impBtn) impBtn.onclick = () => importNotesModal(render);
+
+      bindCompoCalendar(view, render);
     }
 
     if (!d.classes.length || !d.subjects.length) {
