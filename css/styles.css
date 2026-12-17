@@ -348,6 +348,17 @@ td .actions-cell { display: flex; gap: 6px; }
   grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
   gap: 16px;
 }
+.idcard-pair {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: center;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+.idcard.back { cursor: default; }
+.barcode { width: 100%; height: 40px; display: block; }
+.idcard-rules { font-size: 9.5px; color: var(--muted); line-height: 1.45; text-align: justify; }
 .idcard {
   width: 340px;
   max-width: 100%;
