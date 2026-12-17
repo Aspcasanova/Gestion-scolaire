@@ -1,4 +1,4 @@
-const CACHE_NAME = "kalanko-v25";
+const CACHE_NAME = "kalanko-v26";
 const ASSETS = [
   './',
   './index.html',
@@ -50,6 +50,28 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
+  const url = new URL(event.request.url);
+  const isAppShell = url.origin === self.location.origin && (
+    url.pathname === '/' || url.pathname === '/index.html' ||
+    url.pathname.startsWith('/js/') || url.pathname.startsWith('/css/') ||
+    url.pathname === '/sw.js' || url.pathname === '/manifest.json'
+  );
+
+  if (isAppShell) {
+    /* Réseau d'abord : chaque rechargement prend la dernière version ;
+       le cache ne sert qu'en cas de perte de connexion (hors ligne). */
+    event.respondWith(
+      fetch(event.request).then((response) => {
+        if (response && response.status === 200) {
+          const clone = response.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+        }
+        return response;
+      }).catch(() => caches.match(event.request).then((cached) => cached || caches.match('./index.html')))
+    );
+    return;
+  }
+
   event.respondWith(
     caches.match(event.request).then((cached) => {
       const network = fetch(event.request).then((response) => {
