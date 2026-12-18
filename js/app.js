@@ -203,7 +203,8 @@
       U.toast('Compte propriétaire créé — créez votre premier établissement', 'success');
     });
 
-    wrap.querySelector('#login-form').addEventListener('submit', (e) => {
+    const loginForm = wrap.querySelector('#login-form');
+    if (loginForm) loginForm.addEventListener('submit', (e) => {
       e.preventDefault();
       const fd = new FormData(e.target);
       const username = String(fd.get('username')).trim();

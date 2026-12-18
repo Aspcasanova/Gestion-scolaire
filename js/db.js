@@ -252,14 +252,14 @@
     const id = newSchoolId();
     p.schools.push({ id, status: 'active', sub: { trialStart: Date.now(), paidUntil: null, contract: null, payments: [] } });
     const data = emptySchoolData();
-    data.settings = Object.assign(defaultSettings(opts.name), {
-      motto: opts.motto || data.settings.motto,
-      address: opts.address || data.settings.address,
-      phone: opts.phone || data.settings.phone,
-      year: opts.year || data.settings.year,
-      idCardPrimary: opts.idCardPrimary || data.settings.idCardPrimary,
-      idCardSecondary: opts.idCardSecondary || data.settings.idCardSecondary
-    });
+    const settings = defaultSettings(opts.name);
+    settings.motto = opts.motto || settings.motto;
+    settings.address = opts.address || settings.address;
+    settings.phone = opts.phone || settings.phone;
+    settings.year = opts.year || settings.year;
+    settings.idCardPrimary = opts.idCardPrimary || settings.idCardPrimary;
+    settings.idCardSecondary = opts.idCardSecondary || settings.idCardSecondary;
+    data.settings = settings;
     schoolCaches.set(id, data);
     saveSchool(id);
     savePlatform();

@@ -194,7 +194,7 @@
           </div>
           <div class="form-actions">
             ${hasUsers ? '' : '<button class="btn small" data-access="' + s.id + '">👤 Créer le premier accès</button>'}
-            ${folderButtons(s.id, render)}
+            ${folderButtons(s.id, () => renderDashboard(view))}
             ${isPromoteur() ? '<button class="btn small" data-open="' + s.id + '">📂 Ouvrir</button>' : ''}
           </div>
         </div>`;
@@ -231,7 +231,7 @@
         App.navigate('dashboard');
       };
     });
-    bindFolderButtons(view, render);
+    bindFolderButtons(view, () => renderDashboard(view));
 
     view.querySelectorAll('[data-rm-email]').forEach((b) => {
       b.onclick = () => {
