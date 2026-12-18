@@ -29,8 +29,10 @@
 
       let rows = logs;
       if (me.role !== 'promoteur') {
+        /* Cloisonnement strict : chaque école ne voit que l'historique de
+           ses propres actions, jamais celui des autres écoles. */
         const myIds = (App.allowedSchools() || []).map((s) => s.id);
-        rows = rows.filter((l) => !l.schoolId || myIds.includes(l.schoolId));
+        rows = rows.filter((l) => l.schoolId && myIds.includes(l.schoolId));
       }
       if (schoolFilter) rows = rows.filter((l) => l.schoolId === schoolFilter);
       if (actionFilter) rows = rows.filter((l) => l.action === actionFilter);

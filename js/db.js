@@ -225,7 +225,7 @@
       reference: sub.contract.reference, until: sub.paidUntil, by: sub.contract.name
     });
     savePlatform();
-    audit('Contrat signé', `Abonnement actif jusqu'au ${new Date(sub.paidUntil).toLocaleDateString('fr-FR')} — ${info.name}`);
+    audit('Contrat signé', `Abonnement actif jusqu'au ${new Date(sub.paidUntil).toLocaleDateString('fr-FR')} — ${info.name}`, schoolId);
     return sub;
   }
 
@@ -239,10 +239,10 @@
     if (Number(months) > 0) {
       const base = sub.paidUntil && sub.paidUntil > now ? sub.paidUntil : now;
       sub.paidUntil = base + Number(months) * 30 * DAY_MS;
-      audit('Abonnement accordé', `Accès accordé ${months} mois par le super-utilisateur (jusqu'au ${new Date(sub.paidUntil).toLocaleDateString('fr-FR')})`);
+      audit('Abonnement accordé', `Accès accordé ${months} mois par le super-utilisateur (jusqu'au ${new Date(sub.paidUntil).toLocaleDateString('fr-FR')})`, schoolId);
     } else {
       sub.paidUntil = null;
-      audit('Abonnement retiré', 'Accès payant retiré par le super-utilisateur');
+      audit('Abonnement retiré', 'Accès payant retiré par le super-utilisateur', schoolId);
     }
     savePlatform();
   }
@@ -307,7 +307,7 @@
   }
 
   /* ---------- Journal d'audit : sessions et modifications ---------- */
-  function audit(action, details) {
+  function audit(action, details, schoolIdArg) {
     const p = loadPlatform();
     p.auditLogs = p.auditLogs || [];
     const sess = getSession();
@@ -317,7 +317,7 @@
       username: (sess && sess.username) || 'système',
       name: (sess && sess.name) || 'Système',
       role: (sess && sess.role) || '—',
-      schoolId: (sess && sess.activeSchoolId) || null,
+      schoolId: schoolIdArg !== undefined ? schoolIdArg : ((sess && sess.activeSchoolId) || null),
       action: String(action || ''),
       details: String(details || '')
     });
