@@ -117,7 +117,8 @@
         </div>
 
         ${(function () {
-          if (App.currentUser().role !== 'promoteur') return '';
+          const me = App.currentUser();
+          if (me.role !== 'promoteur' && me.role !== 'directeur') return '';
           const sub = DB.subscription();
           if (!sub) return '';
           const dateFr = new Date(sub.until).toLocaleDateString('fr-FR');

@@ -34,8 +34,6 @@
     promoteur: 'Promoteur', directeur: 'Directeur', comptable: 'Comptable',
     enseignant: 'Enseignant', surveillant: 'Surveillant'
   };
-  const PRICING_TXT = "Abonnement : 360 000 FCFA/an ou 30 000 FCFA/mois — 1ʳᵉ année : + 100 000 FCFA (installation & formation)";
-  const DEPOSIT_TXT = 'Orange Money / Wave : +223 90 90 36 29';
 
   function currentUser() { return DB.getSession(); }
 
@@ -53,7 +51,6 @@
   function renderLogin() {
     const wrap = document.getElementById('app');
     const hasGoogle = !!U.Google.clientId();
-    const superWa = (DB.platform().adminConfig || {}).superWhatsapp || '90903629';
     const firstRun = DB.users().length === 0;
     const passFields = `
               <div class="field" style="margin-bottom:10px">
@@ -71,13 +68,13 @@
           <h1>Kalanko Écoles</h1>
           <p class="sub">Plateforme de gestion scolaire multi-établissements</p>
           <div class="form-actions" style="justify-content:center;margin:12px 0 4px">
-            <button class="btn" id="tab-inscription" type="button">📝 S'inscrire</button>
+            <button class="btn" id="tab-inscription" type="button">🏫 Créer une école</button>
             <button class="btn secondary" id="tab-connexion" type="button">🔑 Se connecter</button>
           </div>
 
           <div id="panel-inscription" style="display:none">
             <p style="text-align:center;font-size:12.5px;color:var(--muted);margin:6px 0">
-              Inscrivez votre école : votre demande arrive directement sur le WhatsApp de la plateforme.</p>
+              Créez votre école et votre compte : vous accédez immédiatement à la configuration de votre établissement.</p>
             <form id="signup-form">
               <div class="field" style="margin-bottom:10px">
                 <label>Nom de l'école *</label>
@@ -90,14 +87,16 @@
                   <select name="role"><option value="promoteur">Promoteur</option><option value="directeur">Directeur</option></select></div>
               </div>
               <div class="field" style="margin-bottom:10px">
-                <label>Nom du responsable *</label>
+                <label>Nom complet *</label>
                 <input name="responsible" required placeholder="M./Mme …">
               </div>
-              <div class="field" style="margin-bottom:14px">
-                <label>Votre numéro WhatsApp *</label>
-                <input name="phone" type="tel" required placeholder="ex. 76 00 00 00">
+              <div class="form-grid">
+                <div class="field" style="margin-bottom:10px"><label>Identifiant *</label>
+                  <input name="username" required autocomplete="username"></div>
+                <div class="field" style="margin-bottom:14px"><label>Mot de passe * (4 caractères min.)</label>
+                  <input name="pass" type="password" required minlength="4" autocomplete="new-password"></div>
               </div>
-              <button class="btn" style="width:100%;justify-content:center">📤 Envoyer ma demande sur WhatsApp</button>
+              <button class="btn" style="width:100%;justify-content:center">🏫 Créer mon école et mon compte</button>
             </form>
           </div>
 
@@ -132,8 +131,6 @@
               <button class="btn" style="width:100%;justify-content:center">Se connecter</button>
             </form>`)}
           </div>
-          ${superWa ? `<p style="text-align:center;margin:8px 0 0"><a href="#" id="wa-promo-request" style="font-size:12.5px">🏫 Vous êtes promoteur ou directeur ? Créez / migrez votre école via WhatsApp</a></p>` : ''}
-          <p style="text-align:center;margin:8px 0 0;font-size:11.5px;color:var(--muted)">💳 ${PRICING_TXT}<br>📲 Dépôt : <b style="color:var(--text)">${DEPOSIT_TXT}</b></p>
           <p style="text-align:center;margin:6px 0 0"><a href="#/admin" style="font-size:12px;color:var(--muted)">🛡️ Portail Super Admin</a> · <a href="#/super" style="font-size:12px;color:var(--muted)">🛰️ Console Super</a></p>
           <p style="text-align:center;margin:8px 0 0;font-size:11px;color:var(--muted)">Version ${U.Remote ? U.Remote.APP_VERSION : '?'}</p>
         </div>
@@ -155,17 +152,33 @@
     wrap.querySelector('#signup-form').addEventListener('submit', (e) => {
       e.preventDefault();
       const fd = new FormData(e.target);
-      const msg = "Bonjour 👋\nJe souhaite inscrire mon école sur Kalanko Écoles (kalanko.com).\n\n" +
-        "🏫 École : " + String(fd.get('schoolName') || '').trim() + "\n" +
-        "📍 Ville / quartier : " + String(fd.get('city') || '').trim() + "\n" +
-        "👤 Responsable : " + String(fd.get('responsible') || '').trim() + "\n" +
-        "👤 Je suis : " + String(fd.get('role') || 'promoteur') + "\n" +
-        "📞 WhatsApp : " + String(fd.get('phone') || '').trim() + "\n\n" +
-        "💰 Abonnement : 360 000 FCFA/an ou 30 000 FCFA/mois (1ʳᵉ année : + 100 000 FCFA d'installation et formation).\n" +
-        "📲 Dépôt : Orange Money / Wave — +223 90 90 36 29";
-      U.openWhatsApp(superWa || '90903629', msg);
-      U.toast('Demande prête — envoyez-la sur WhatsApp, puis connectez-vous', 'success');
-      showPanel('con');
+      const school = String(fd.get('schoolName') || '').trim();
+      const username = String(fd.get('username') || '').trim();
+      const pass = String(fd.get('pass') || '');
+      const role = fd.get('role') === 'directeur' ? 'directeur' : 'promoteur';
+      if (!school || !username) { U.toast("Nom de l'école et identifiant requis", 'error'); return; }
+      if (pass.length < 4) { U.toast('Mot de passe : 4 caractères minimum', 'error'); return; }
+      if (DB.users().some((u) => u.username === username)) {
+        U.toast('Cet identifiant existe déjà sur cet appareil — choisissez-en un autre', 'error');
+        return;
+      }
+      const id = DB.createSchool({
+        name: school,
+        address: String(fd.get('city') || '').trim()
+      });
+      DB.createUser({
+        name: String(fd.get('responsible') || '').trim() || username,
+        username, pass, role, schoolIds: [id], linkId: null
+      });
+      const user = DB.users().find((u) => u.username === username);
+      DB.audit('Création', `Inscription : école « ${school} » créée avec le compte @${username} (${role}) — essai 2 mois`);
+      DB.setSession(user, id);
+      const sess = DB.getSession();
+      mySessionToken = sess ? sess.token : null;
+      startSessionWatcher();
+      renderApp();
+      navigate('parametres');
+      U.toast('École créée — configurez votre établissement (essai gratuit de 2 mois)', 'success');
     });
 
     const firstRunForm = wrap.querySelector('#first-run-form');
@@ -224,11 +237,6 @@
       e.preventDefault();
       const f = wrap.querySelector('#first-run-form');
       f.style.display = f.style.display === 'none' ? '' : 'none';
-    };
-    const waPromo = wrap.querySelector('#wa-promo-request');
-    if (waPromo) waPromo.onclick = (e) => {
-      e.preventDefault();
-      showPanel('ins');
     };
     showPanel('con');
   }
@@ -507,7 +515,7 @@
         <span class="user-chip">${U.esc(user.name)} · ${ROLE_LABELS[user.role] || user.role}</span>
         <button class="icon-btn" id="btn-logout" title="Déconnexion">⏻</button>
       </header>
-      ${user.role === 'promoteur' ? subBannerHTML(DB.subscription(user.activeSchoolId)) : ''}
+      ${(user.role === 'promoteur' || user.role === 'directeur') ? subBannerHTML(DB.subscription(user.activeSchoolId)) : ''}
       <div class="app-shell">
         <nav class="sidebar">
           <div class="school-badge">📅 Année scolaire ${U.esc(d.settings.year)}</div>
