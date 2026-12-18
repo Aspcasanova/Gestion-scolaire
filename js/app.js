@@ -51,6 +51,7 @@
   function renderLogin() {
     const wrap = document.getElementById('app');
     const hasGoogle = !!U.Google.clientId();
+    const superWa = (DB.platform().adminConfig || {}).superWhatsapp || '';
     wrap.innerHTML = `
       <div class="login-screen">
         <div class="login-card">
@@ -93,6 +94,7 @@
               comptable / compta123 · enseignant / prof123 · surveillant / surv123
             </p>
           `}
+          ${superWa ? `<p style="text-align:center;margin:8px 0 0"><a href="#" id="wa-promo-request" style="font-size:12.5px">🏫 Vous êtes promoteur ou directeur ? Créez / migrez votre école via WhatsApp</a></p>` : ''}
           <p style="text-align:center;margin:6px 0 0"><a href="#/admin" style="font-size:12px;color:var(--muted)">🛡️ Portail Super Admin</a> · <a href="#/super" style="font-size:12px;color:var(--muted)">🛰️ Console Super</a></p>
           <p style="text-align:center;margin:8px 0 0;font-size:11px;color:var(--muted)">Version ${U.Remote ? U.Remote.APP_VERSION : '?'}</p>
         </div>
@@ -125,6 +127,11 @@
       e.preventDefault();
       const f = wrap.querySelector('#login-form');
       f.style.display = f.style.display === 'none' ? '' : 'none';
+    };
+    const waPromo = wrap.querySelector('#wa-promo-request');
+    if (waPromo) waPromo.onclick = (e) => {
+      e.preventDefault();
+      U.openWhatsApp(superWa, "Bonjour 👋\nJe souhaite créer ou migrer mon école sur Kalanko Écoles.\n\n🏫 Nom de l'école : \n📍 Ville / quartier : \n📞 Mon numéro : \n👤 Je suis : promoteur / directeur");
     };
   }
 

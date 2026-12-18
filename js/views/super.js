@@ -11,6 +11,15 @@
   const SS_KEY = 'kalanko_admin_key';
   const API = '/api/registry';
 
+  const DEFAULT_PROM = "Bonjour 👋\nJe suis promoteur d'un établissement scolaire.\nJe souhaite créer mon école sur Kalanko Écoles (kalanko.com).\n\n🏫 Nom de l'école : \n📍 Ville / quartier : \n📞 Mon numéro : ";
+  const DEFAULT_DIR = "Bonjour 👋\nJe suis directeur d'une école.\nJe souhaite gérer mon école sur Kalanko Écoles (kalanko.com).\n\n🏫 Nom de l'école : \n📍 Ville / quartier : \n📞 Mon numéro : ";
+
+  function waUrl(phone, msg) {
+    let digits = String(phone || '').replace(/\D/g, '');
+    if (digits.length === 8) digits = '223' + digits;
+    return 'https://wa.me/' + digits + '?text=' + encodeURIComponent(msg);
+  }
+
   function adminKey() { return sessionStorage.getItem(SS_KEY) || ''; }
 
   function since(iso) {
@@ -71,6 +80,9 @@
   }
 
   function renderDashboard(view) {
+    const cfg = (DB.platform().adminConfig = DB.platform().adminConfig || {});
+    const msgProm = cfg.waMsgProm !== undefined ? cfg.waMsgProm : DEFAULT_PROM;
+    const msgDir = cfg.waMsgDir !== undefined ? cfg.waMsgDir : DEFAULT_DIR;
     view.innerHTML = `
       <div class="page-head">
         <h2>🛰️ Écoles du groupe</h2>
@@ -86,7 +98,51 @@
         Chaque application installée se déclare et bat un heartbeat toutes les 60 s (connexion requise).
         « En ligne » = heartbeat il y a moins de 5 minutes.
       </p>
+      <div class="card" style="margin-bottom:14px">
+        <h3>📲 Liens d'invitation WhatsApp</h3>
+        <p style="color:var(--muted);font-size:13px;margin-top:-4px">
+          Renseignez votre numéro WhatsApp : les liens générés ouvrent une conversation avec vous,
+          message pré-rempli. Partagez-les aux promoteurs et directeurs — ils créent leur école
+          avec votre accompagnement direct.
+        </p>
+        <div class="form-actions">
+          <input id="wa-number" placeholder="Votre numéro WhatsApp (ex. 76 00 00 00)" value="${U.esc(cfg.superWhatsapp || '')}" style="max-width:280px">
+          <button class="btn" id="btn-wa-save">💾 Enregistrer</button>
+        </div>
+        ${cfg.superWhatsapp ? `
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px">
+          <div class="field"><label>Message promoteur</label><textarea id="wa-msg-prom" rows="5" style="width:100%">${U.esc(msgProm)}</textarea></div>
+          <div class="field"><label>Message directeur</label><textarea id="wa-msg-dir" rows="5" style="width:100%">${U.esc(msgDir)}</textarea></div>
+        </div>
+        <div class="form-actions">
+          <a class="btn secondary" target="_blank" rel="noopener" href="${waUrl(cfg.superWhatsapp, msgProm)}">🏫 Tester le lien promoteur</a>
+          <button class="btn small secondary" data-copy-wa="prom">📋 Copier le lien promoteur</button>
+          <a class="btn secondary" target="_blank" rel="noopener" href="${waUrl(cfg.superWhatsapp, msgDir)}">🎓 Tester le lien directeur</a>
+          <button class="btn small secondary" data-copy-wa="dir">📋 Copier le lien directeur</button>
+        </div>` : '<p style="font-size:12.5px;color:var(--muted)">Enregistrez votre numéro pour générer les liens et messages.</p>'}
+      </div>
       <div id="super-list"><div class="card"><p>Chargement…</p></div></div>`;
+
+    view.querySelector('#btn-wa-save').onclick = () => {
+      const num = view.querySelector('#wa-number').value.trim();
+      if (!num) { U.toast('Numéro requis', 'error'); return; }
+      cfg.superWhatsapp = num;
+      const mp = view.querySelector('#wa-msg-prom');
+      const md = view.querySelector('#wa-msg-dir');
+      if (mp) cfg.waMsgProm = mp.value;
+      if (md) cfg.waMsgDir = md.value;
+      DB.savePlatform();
+      U.toast('Numéro WhatsApp enregistré', 'success');
+      renderDashboard(view);
+    };
+    view.querySelectorAll('[data-copy-wa]').forEach((b) => {
+      b.onclick = () => {
+        const url = waUrl(cfg.superWhatsapp, b.dataset.copyWa === 'prom' ? msgProm : msgDir);
+        if (navigator.clipboard) navigator.clipboard.writeText(url).then(() => U.toast('Lien copié — collez-le dans WhatsApp', 'success'));
+        else U.toast('Copie non supportée sur ce navigateur', 'error');
+      };
+    });
+
 
     view.querySelector('#btn-logout-super').onclick = () => {
       sessionStorage.removeItem(SS_KEY);

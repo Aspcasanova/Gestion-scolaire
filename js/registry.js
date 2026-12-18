@@ -8,7 +8,7 @@
 
   const API = '/api/registry';
   const HEARTBEAT_MS = 60000;
-  const APP_VERSION = 'v30';
+  const APP_VERSION = 'v31';
   const UPDATE_KEY = 'gs_update_flag';
 
   function instanceId() {
