@@ -8,7 +8,7 @@
 
   const API = '/api/registry';
   const HEARTBEAT_MS = 60000;
-  const APP_VERSION = 'v46';
+  const APP_VERSION = 'v47';
   const UPDATE_KEY = 'gs_update_flag';
   const SUB_KEY = 'gs_sub_flag';
 
@@ -114,6 +114,9 @@
         try { DB.audit('Suppression', 'École supprimée définitivement de la plateforme par le super-utilisateur'); } catch (e) { /* hors session */ }
         try { if (schoolId) DB.deleteSchool(schoolId); } catch (e) { /* école déjà absente */ }
         DB.setSession(null);
+        const p = DB.platform();
+        delete p.instanceId;
+        DB.savePlatform();
         U.toast('Cette école a été supprimée de la plateforme. Les données locales ont été effacées.', 'error');
         setTimeout(() => location.reload(), 1800);
         return;

@@ -155,3 +155,6 @@ Les comptes et écoles de démonstration ont été **supprimés définitivement*
 - **Graphique de croissance** dans la Console Super : un instantané (écoles, élèves, recettes du mois) est enregistré automatiquement **chaque jour** en base D1 ; deux courbes 30 jours (écoles actives, élèves) s'affichent dès le 2ᵉ jour.
 - **📄 Rapport hebdomadaire** imprimable (bouton dans la console) : écoles totales/nouvelles/en ligne avec variations sur 7 jours, état des abonnements, recettes et impayés cumulés, top 5 écoles par recettes, liste des alertes.
 - **🗑️ Suppression définitive d'une école** (bouton dans le registre, modale de confirmation irréversible) : 1) l'application de l'école efface toutes ses données locales à son prochain contact (60 s max si en ligne), 2) ses sauvegardes cloud sont purgées du serveur, 3) elle est retirée du registre. Un conseil : prévenir le promoteur (📢) et lui laisser le temps d'exporter ses données avant.
+
+### 🔒 Correction suppression (v47)
+- Après une suppression définitive, l'identifiant d'installation de l'école est effacé localement et son marqueur d'interdiction reste en place sur le serveur : l'ancienne installation ne peut plus se réinscrire au registre, même en se reconnectant. Une reconnexion crée une école entièrement nouvelle (vide).

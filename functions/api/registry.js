@@ -143,7 +143,8 @@ export async function onRequestPost({ request, env }) {
        (elle effacera ses données locales) sans recréer son entrée du registre. */
     const wiped = await env.DB.prepare('SELECT instance_id FROM wiped_instances WHERE instance_id = ?1').bind(instanceId).first();
     if (wiped) {
-      await env.DB.prepare('DELETE FROM wiped_instances WHERE instance_id = ?1').bind(instanceId).run();
+      /* Le marqueur reste en place définitivement : cette installation ne
+         pourra jamais se réinscrire au registre, même après reconnexion. */
       return json({ ok: true, message: '', maintenance: false, updateFlag: '', subFlag: '', wipeFlag: String(Date.now()) });
     }
     await env.DB.prepare(
