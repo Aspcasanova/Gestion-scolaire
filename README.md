@@ -101,11 +101,17 @@ Chaque application installée se déclare automatiquement et bat un **heartbeat 
 
 ## 📜 Abonnement — essai 2 mois, contrat annuel renouvelable
 
+### 💰 Tarifs
+- **Abonnement : 360 000 FCFA par an**, soit **30 000 FCFA par mois**.
+- **Formule au choix** du promoteur et du directeur : **annuelle** (360 000 FCFA) ou **mensuelle** (30 000 FCFA × 12 mois).
+- **1ʳᵉ année uniquement** : **+ 100 000 FCFA** (une seule fois) pour l'**installation, la formation, les mises à jour et la personnalisation** — soit 460 000 FCFA la première année, puis 360 000 FCFA/an (ou 30 000 FCFA/mois) les années suivantes.
+- Le contrat signé numériquement enregistre la formule choisie, le montant, le mode de paiement et la référence de transaction.
+
 Chaque école teste la plateforme **gratuitement pendant 2 mois** (dès sa création). Ensuite :
 
 ### Côté promoteur
 - **Bannière de rappel** sur son interface dès **30 jours avant la fin** (essai ou abonnement).
-- **Signature du contrat numérique** : bouton « 📜 Contrat & paiement » (bannière ou Paramètres → Abonnement) — contrat d'un an renouvelable, signature par nom complet, case d'acceptation, mode de paiement (Orange Money, Moov, espèces, virement), montant et référence. L'historique des paiements d'abonnement est conservé.
+- **Signature du contrat numérique** : bouton « 📜 Contrat & paiement » (bannière ou Paramètres → Abonnement) — contrat d'un an renouvelable, choix de la formule (annuelle 360 000 FCFA ou mensuelle 30 000 FCFA/mois), signature par nom complet, case d'acceptation, mode de paiement (Orange Money, Moov, espèces, virement), montant et référence. L'historique des paiements d'abonnement est conservé.
 - **Après expiration : les données restent consultables** (élèves, notes, paiements, bulletins, exports…) mais la **saisie de nouveaux enregistrements est bloquée** (élèves, enseignants, notes, présences, encaissements, salaires, dépenses, emploi du temps, utilisateurs). Un message l'invite à renouveler.
 
 ### Côté super-utilisateur (console `#/super`)

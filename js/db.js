@@ -207,6 +207,7 @@
     sub.paidUntil = base + 365 * DAY_MS;
     sub.contract = {
       signedAt: now, name: String(info.name || ''),
+      plan: String(info.plan || 'annuel'),
       method: String(info.method || ''), amount: Number(info.amount) || 0,
       reference: String(info.reference || ''), term: '1 an'
     };

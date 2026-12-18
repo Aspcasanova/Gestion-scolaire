@@ -293,6 +293,7 @@
   function contractModal(schoolId) {
     const sub = DB.subscription(schoolId) || {};
     const renew = !!(sub.contract && sub.paidUntil && Date.now() < sub.paidUntil);
+    const firstYear = !sub.contract;
     const dateFr = new Date(sub.until || Date.now()).toLocaleDateString('fr-FR');
     const box = U.el(`<div>
       <p style="font-size:13px;color:var(--muted);margin-top:0">
@@ -310,8 +311,16 @@
         4. Le super-utilisateur de la plateforme Kalanko peut accorder, prolonger ou retirer
         un accès à distance.<br>
         5. Les données appartiennent à l'établissement ; Kalanko n'en fait aucun autre usage
-        que la sauvegarde technique.<br><br>
+        que la sauvegarde technique.<br>
+        6. Tarifs : <b>360 000 FCFA par an</b> (soit 30 000 FCFA par mois). Le choix de la formule
+        — annuelle ou mensuelle — revient au promoteur et au directeur. La première année s'ajoute
+        <b>100 000 FCFA</b> (une seule fois) pour l'installation, la formation, les mises à jour
+        et la personnalisation.<br><br>
         Fait à Bamako, le ${new Date().toLocaleDateString('fr-FR')}.
+      </div>
+      <div style="background:#fff8e6;border:1px solid #f0d896;border-radius:8px;padding:10px 12px;font-size:12.5px;margin-top:10px">
+        💰 <b>Récapitulatif</b> : Abonnement <b>360 000 FCFA/an</b> ou <b>30 000 FCFA/mois</b> (12 mois) —
+        au choix du promoteur et du directeur${firstYear ? ' + <b>100 000 FCFA</b> d\'installation, formation, mises à jour et personnalisation (1<sup>re</sup> année uniquement)' : ''}.
       </div>
       <form style="margin-top:12px">
         <div class="field" style="margin-bottom:10px">
@@ -319,15 +328,18 @@
           <input name="name" required placeholder="Ex. Moussa Traoré">
         </div>
         <div class="form-grid">
+          ${U.fieldHTML('Formule de paiement', `<select name="plan" id="sub-plan">
+            <option value="annuel">Formule annuelle — 360 000 FCFA/an</option>
+            <option value="mensuel">Formule mensuelle — 30 000 FCFA/mois (12 mois)</option></select>`)}
           ${U.fieldHTML('Mode de paiement', `<select name="method">
             <option>Orange Money</option><option>Moov Money</option>
             <option>Espèces</option><option>Virement bancaire</option></select>`)}
-          ${U.fieldHTML('Montant (FCFA / an)', `<input name="amount" type="number" min="0" step="500" value="150000">`)}
         </div>
+        ${U.fieldHTML('Montant total déclaré (FCFA)', `<input name="amount" type="number" min="0" step="500" value="${firstYear ? 460000 : 360000}">`)}
         ${U.fieldHTML('Référence de la transaction (optionnel)', `<input name="reference" placeholder="N° de transaction, bordereau…">`)}
         <label style="display:flex;gap:8px;align-items:flex-start;font-size:12.5px;margin:10px 0">
           <input type="checkbox" name="consent" required style="margin-top:2px">
-          <span>Je reconnais avoir lu et accepté les clauses du contrat ci-dessus et procède au paiement de l'abonnement annuel.</span>
+          <span>Je reconnais avoir lu et accepté les clauses du contrat ci-dessus et procède au paiement de l'abonnement.</span>
         </label>
         <div class="form-actions">
           <button class="btn" type="submit">${renew ? '🔄 Renouveler 12 mois' : '✍️ Signer &amp; activer 12 mois'}</button>
@@ -341,10 +353,11 @@
       try {
         const out = DB.signContract(schoolId, {
           name: String(data.name || '').trim(),
+          plan: data.plan === 'mensuel' ? 'mensuel' : 'annuel',
           method: data.method, amount: Number(data.amount), reference: String(data.reference || '').trim()
         });
         U.closeModal();
-        U.toast(`Contrat signé — abonnement actif jusqu'au ${new Date(out.paidUntil).toLocaleDateString('fr-FR')}`, 'success');
+        U.toast(`Contrat signé (${data.plan === 'mensuel' ? 'formule mensuelle' : 'formule annuelle'}) — abonnement actif jusqu'au ${new Date(out.paidUntil).toLocaleDateString('fr-FR')}`, 'success');
         if (currentUser()) renderApp();
       } catch (err) { U.toast(err.message, 'error'); }
     });
