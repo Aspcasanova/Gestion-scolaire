@@ -16,6 +16,8 @@
 
   /* Filtres persistés entre les rafraîchissements automatiques */
   const filterState = { q: '', group: 'all' };
+  /* Données du dernier chargement (rapport hebdomadaire, graphiques) */
+  let lastData = { rows: [], history: [] };
 
   function waUrl(phone, msg) {
     let digits = String(phone || '').replace(/\D/g, '');
@@ -101,6 +103,7 @@
         <h2>🛰️ Écoles du groupe</h2>
         <div class="actions">
           <button class="btn secondary" id="btn-refresh">🔄 Actualiser</button>
+          <button class="btn secondary" id="btn-report">📄 Rapport hebdo</button>
           <button class="btn secondary" id="btn-msg-all">📢 Message à tous</button>
           <button class="btn danger" id="btn-maint-all">🛠️ Maintenance globale</button>
           <button class="btn gold" id="btn-update-all">⬆️ Forcer la mise à jour</button>
@@ -113,7 +116,8 @@
         Actualisation automatique toutes les 30 s.
       </p>
       <div class="grid-stats" id="super-kpis"></div>
-      <div class="chart-duo">
+      <div class="chart-duo" id="super-growth" style="margin-top:2px"></div>
+      <div class="chart-duo" style="margin-top:14px">
         <div class="card"><h3>🩺 Santé de la plateforme</h3><div id="super-health"><p style="color:var(--muted);font-size:13px">Chargement…</p></div></div>
         <div class="card"><h3>🔔 Alertes à traiter</h3><div id="super-alerts"><p style="color:var(--muted);font-size:13px">Chargement…</p></div></div>
       </div>
@@ -170,6 +174,7 @@
       loginCard(view);
     };
     view.querySelector('#btn-refresh').onclick = () => loadList(view);
+    view.querySelector('#btn-report').onclick = () => weeklyReport(view);
     view.querySelector('#btn-msg-all').onclick = () => promptMessage(view, 'all');
     view.querySelector('#btn-maint-all').onclick = () => {
       U.confirmDialog('🛠️ Activer le mode maintenance sur TOUTES les écoles ? (bannière rouge affichée, données locales intactes)', async () => {
@@ -301,7 +306,133 @@
     U.openModal("💳 Abonnement de l'école", box);
   }
 
-  /* ---------- Monitoring : KPI, santé, alertes ---------- */
+  /* ---------- Croissance : instantanés quotidiens (écoles, élèves) ---------- */
+  function renderGrowth(view, history) {
+    const box = view.querySelector('#super-growth');
+    if (!box) return;
+    const pts = (history || []).slice(-30);
+    if (pts.length < 2) {
+      box.innerHTML = `<div class="card"><h3>📈 Croissance de la plateforme</h3>
+        <p style="color:var(--muted);font-size:13px">L'historique se construit automatiquement : un instantané (écoles, élèves, recettes) est enregistré chaque jour. Le graphique apparaît dès demain.</p></div>`;
+      return;
+    }
+    const labels = pts.map((h) => h.day.slice(8, 10) + '/' + h.day.slice(5, 7));
+    box.innerHTML = `
+      <div class="card chart-card"><h3>📈 Écoles actives — 30 derniers jours</h3>
+        ${Charts.area({ labels, values: pts.map((h) => h.schools), color: '#0b7a3e', format: (n) => n })}</div>
+      <div class="card chart-card"><h3>🧑‍🎓 Élèves — 30 derniers jours</h3>
+        ${Charts.area({ labels, values: pts.map((h) => h.students), color: '#1f618d', format: Charts.fcfaShort })}</div>`;
+  }
+
+  /* ---------- Rapport hebdomadaire imprimable ---------- */
+  function weeklyReport(view) {
+    const { rows, history } = lastData;
+    if (!rows.length) { U.toast('Aucune donnée : ouvrez la liste des écoles d\'abord', 'error'); return; }
+    const weekAgo = Date.now() - 7 * 86400000;
+    const hist = history || [];
+    const snap7 = hist.filter((h) => new Date(h.day + 'T12:00:00Z').getTime() <= weekAgo).slice(-1)[0];
+    const newSchools = rows.filter((r) => r.first_seen && new Date(r.first_seen).getTime() >= weekAgo);
+    const online = rows.filter(isOnline).length;
+    const active = rows.filter((r) => subGroup(r) === 'actif').length;
+    const expiring = rows.filter((r) => subGroup(r) === 'expiring').length;
+    const expired = rows.filter((r) => r.sub_state === 'expire').length;
+    const trial = rows.filter((r) => subGroup(r) === 'trial').length;
+    const students = rows.reduce((a, r) => a + (Number(r.students) || 0), 0);
+    const revenue = rows.reduce((a, r) => a + (Number(r.revenue_month) || 0), 0);
+    const unpaid = rows.reduce((a, r) => a + (Number(r.unpaid_total) || 0), 0);
+    const top = rows.slice().sort((a, b) => (Number(b.revenue_month) || 0) - (Number(a.revenue_month) || 0)).slice(0, 5);
+    const alerts = [];
+    rows.forEach((r) => {
+      if (r.sub_state === 'expire') alerts.push(`🔒 ${r.school_name} — abonnement expiré`);
+      else if (subGroup(r) === 'expiring') alerts.push(`⏳ ${r.school_name} — abonnement expire bientôt`);
+      if (isOutdated(r)) alerts.push(`⬆️ ${r.school_name} — version ${r.version} obsolète`);
+      if (r.maintenance) alerts.push(`🛠️ ${r.school_name} — en maintenance`);
+      if (r.last_seen && (Date.now() - new Date(r.last_seen).getTime()) > 24 * 3600000) alerts.push(`📴 ${r.school_name} — sans contact depuis ${since(r.last_seen)}`);
+    });
+    const fmt = (n, ref) => {
+      const diff = ref !== undefined ? n - ref : null;
+      const d = diff === null ? '' : ` <span style="color:${diff >= 0 ? 'var(--ok)' : 'var(--danger)'};font-size:11.5px">(${diff >= 0 ? '+' : ''}${diff.toLocaleString('fr-FR')} sur 7 j)</span>`;
+      return `<b>${Number(n).toLocaleString('fr-FR')}</b>${d}`;
+    };
+    const box = U.el(`<div class="report-sheet">
+      <div style="text-align:center;border-bottom:2px solid var(--gold);padding-bottom:12px;margin-bottom:14px">
+        <div style="font-size:18px;font-weight:800">🎓 Kalanko Écoles</div>
+        <div style="font-size:12.5px;color:var(--muted)">Rapport hebdomadaire de la plateforme — semaine du ${new Date(weekAgo).toLocaleDateString('fr-FR')} au ${new Date().toLocaleDateString('fr-FR')}</div>
+      </div>
+      <h4 style="margin:12px 0 8px;font-size:14px">🏫 Établissements</h4>
+      <div class="table-wrap" style="box-shadow:none"><table><tbody>
+        <tr><td>Écoles sur la plateforme</td><td style="text-align:right">${fmt(rows.length, snap7 ? snap7.schools : undefined)}</td></tr>
+        <tr><td>Nouvelles écoles cette semaine</td><td style="text-align:right">${newSchools.length ? '<b>+' + newSchools.length + '</b> — ' + U.esc(newSchools.map((r) => r.school_name).join(', ')) : '<b>0</b>'}</td></tr>
+        <tr><td>En ligne maintenant</td><td style="text-align:right"><b>${online}/${rows.length}</b></td></tr>
+        <tr><td>Élèves (toutes écoles)</td><td style="text-align:right">${fmt(students, snap7 ? snap7.students : undefined)}</td></tr>
+      </tbody></table></div>
+      <h4 style="margin:14px 0 8px;font-size:14px">💳 Abonnements</h4>
+      <div class="table-wrap" style="box-shadow:none"><table><tbody>
+        <tr><td>Actifs</td><td style="text-align:right"><b>${active}</b></td></tr>
+        <tr><td>Expirent bientôt (30 j)</td><td style="text-align:right"><b style="color:var(--warn)">${expiring}</b></td></tr>
+        <tr><td>Expirés (saisie bloquée)</td><td style="text-align:right"><b style="color:var(--danger)">${expired}</b></td></tr>
+        <tr><td>En essai</td><td style="text-align:right"><b>${trial}</b></td></tr>
+      </tbody></table></div>
+      <h4 style="margin:14px 0 8px;font-size:14px">💰 Finances (mois en cours)</h4>
+      <div class="table-wrap" style="box-shadow:none"><table><tbody>
+        <tr><td>Recettes cumulées (toutes écoles)</td><td style="text-align:right">${fmt(revenue, snap7 ? snap7.revenue_month : undefined)} FCFA</td></tr>
+        <tr><td>Impayés déclarés</td><td style="text-align:right"><b style="color:var(--danger)">${unpaid.toLocaleString('fr-FR')}</b> FCFA</td></tr>
+      </tbody></table></div>
+      <h4 style="margin:14px 0 8px;font-size:14px">🏆 Top 5 écoles par recettes du mois</h4>
+      <div class="table-wrap" style="box-shadow:none"><table>
+        <thead><tr><th>École</th><th>Élèves</th><th>Recettes du mois</th><th>Abonnement</th></tr></thead>
+        <tbody>${top.map((r) => `<tr>
+          <td><b>${U.esc(r.school_name || 'École')}</b></td><td>${r.students}</td>
+          <td style="text-align:right">${fcfa(r.revenue_month)}</td><td>${subBadge(r)}</td></tr>`).join('')}</tbody>
+      </table></div>
+      <h4 style="margin:14px 0 8px;font-size:14px">🔔 Alertes (${alerts.length})</h4>
+      ${alerts.length ? `<ul style="font-size:12.5px;margin:0 0 4px 18px;line-height:1.7">${alerts.map((a) => `<li>${U.esc(a)}</li>`).join('')}</ul>` : '<p style="font-size:12.5px;color:var(--ok)">✅ Aucune alerte.</p>'}
+      <p style="margin-top:14px;font-size:11px;color:var(--muted);text-align:center">Rapport généré le ${new Date().toLocaleString('fr-FR')} — Kalanko Écoles (kalanko.com)</p>
+      <div class="form-actions no-print" style="margin-top:12px">
+        <button class="btn" data-print>🖨️ Imprimer / PDF</button>
+        <button class="btn secondary" data-close>Fermer</button>
+      </div></div>`);
+    box.querySelector('[data-close]').onclick = U.closeModal;
+    box.querySelector('[data-print]').onclick = () => window.print();
+    U.openModal('📄 Rapport hebdomadaire', box);
+  }
+
+  /* ---------- Suppression définitive d'une école ---------- */
+  function wipeModal(view, r) {
+    const name = r.school_name || 'École';
+    const box = U.el(`<div>
+      <p style="font-size:13.5px;margin-bottom:10px">🗑️ <b>Suppression définitive de « ${U.esc(name)} »</b></p>
+      <div style="background:var(--danger-light);border:1px solid #e8b7b1;border-radius:10px;padding:12px;font-size:12.5px;line-height:1.7">
+        Cette action est <b>irréversible</b> et enchaîne 3 étapes :
+        <ol style="margin:6px 0 0 18px">
+          <li>L'application de l'école effacera <b>toutes ses données locales</b> à son prochain contact (60 s max si en ligne, sinon à sa prochaine ouverture) ;</li>
+          <li>Ses <b>sauvegardes cloud seront purgées</b> du serveur${r.cloud_key ? '' : ' (aucune sauvegarde cloud trouvée pour cette école)'} ;</li>
+          <li>Elle sera <b>retirée du registre</b> de la plateforme.</li>
+        </ol>
+      </div>
+      <p style="font-size:12.5px;color:var(--muted);margin-top:10px">
+        Pensez à prévenir le promoteur (bouton 📢) et à lui laisser le temps d'exporter ses données avant la suppression.
+      </p>
+      <div class="form-actions">
+        <button class="btn danger" data-go>🗑️ Supprimer définitivement</button>
+        <button class="btn secondary" data-cancel>Annuler</button>
+      </div></div>`);
+    box.querySelector('[data-cancel]').onclick = U.closeModal;
+    box.querySelector('[data-go]').onclick = async () => {
+      try {
+        await action(r.instance_id, 'wipe');
+        if (r.cloud_key) {
+          try { await action(r.instance_id, 'purge', { cloudKey: r.cloud_key }); } catch (e) { /* purge : tolérée si absente */ }
+        }
+        U.closeModal();
+        U.toast(`« ${name} » sera supprimée définitivement au prochain contact de son application`, 'success');
+        loadList(view);
+      } catch (e) { U.toast(e.message, 'error'); }
+    };
+    U.openModal('Suppression définitive', box);
+  }
+
+  /* ---------- Croissance : fin ---------- */
   function renderKpis(view, rows) {
     const box = view.querySelector('#super-kpis');
     if (!box) return;
@@ -428,7 +559,7 @@
         <button class="btn small secondary" data-update="${r.instance_id}" title="Forcer la mise à jour">⬆️</button>
         <button class="btn small secondary" data-repair="${r.instance_id}" title="Réparer : effacer message, maintenance et mise à jour de CETTE école uniquement">🧹</button>
         <button class="btn small secondary" data-sub="${r.instance_id}" title="Abonnement">💳</button>
-        <button class="btn small danger" data-del="${r.instance_id}" title="Retirer du registre">🗑️</button>
+        <button class="btn small danger" data-wipe="${r.instance_id}" title="Suppression définitive : efface les données locales de l'école, purge le cloud et retire du registre">🗑️</button>
       </div></td>
     </tr>`;
   }
@@ -464,12 +595,10 @@
       };
     });
     scope.querySelectorAll('[data-sub]').forEach((b) => { b.onclick = () => subModal(view, b.dataset.sub); });
-    scope.querySelectorAll('[data-del]').forEach((b) => {
+    scope.querySelectorAll('[data-wipe]').forEach((b) => {
       b.onclick = () => {
-        U.confirmDialog('Retirer cette installation du registre ? (données de l\'école intactes)', async () => {
-          try { await action(b.dataset.del, 'delete'); U.toast('Retirée du registre', 'success'); loadList(view); }
-          catch (e) { U.toast(e.message, 'error'); }
-        });
+        const r = (lastData.rows || []).find((x) => x.instance_id === b.dataset.wipe);
+        if (r) wipeModal(view, r);
       };
     });
   }
@@ -482,7 +611,9 @@
       const out = await res.json().catch(() => ({}));
       if (!res.ok || !out.ok) throw new Error(out.error || 'Erreur HTTP ' + res.status);
       const rows = out.instances || [];
+      lastData = { rows, history: out.history || [] };
       renderKpis(view, rows);
+      renderGrowth(view, lastData.history);
       renderHealth(view, rows);
       renderAlerts(view, rows);
       if (!rows.length) {

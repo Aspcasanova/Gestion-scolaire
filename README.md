@@ -150,3 +150,8 @@ Les comptes et écoles de démonstration ont été **supprimés définitivement*
 - **Carte 🔔 Alertes à traiter** : écoles expirées ou expirant bientôt, versions obsolètes, maintenance active, écoles sans contact depuis plus de 24 h — avec boutons d'action directs (💳 Renouveler, 🧹 Réparer).
 - **Registre enrichi et filtrable** : recherche (école, promoteur, téléphone), filtres (En ligne, Hors ligne, Actifs, Expirent bientôt, Expirés, Essai, Version obsolète, Maintenance), colonnes recettes/impayés et présence par école.
 - Tous les outils existants sont conservés : message, maintenance globale ou ciblée, mise à jour forcée, réparation par école, gestion des abonnements, liens WhatsApp d'invitation.
+
+### 📈 Croissance, rapport hebdo & suppression définitive (v46)
+- **Graphique de croissance** dans la Console Super : un instantané (écoles, élèves, recettes du mois) est enregistré automatiquement **chaque jour** en base D1 ; deux courbes 30 jours (écoles actives, élèves) s'affichent dès le 2ᵉ jour.
+- **📄 Rapport hebdomadaire** imprimable (bouton dans la console) : écoles totales/nouvelles/en ligne avec variations sur 7 jours, état des abonnements, recettes et impayés cumulés, top 5 écoles par recettes, liste des alertes.
+- **🗑️ Suppression définitive d'une école** (bouton dans le registre, modale de confirmation irréversible) : 1) l'application de l'école efface toutes ses données locales à son prochain contact (60 s max si en ligne), 2) ses sauvegardes cloud sont purgées du serveur, 3) elle est retirée du registre. Un conseil : prévenir le promoteur (📢) et lui laisser le temps d'exporter ses données avant.

@@ -33,9 +33,37 @@ async function ensureSchema(db) {
     )`)
   ]);
   for (const col of ['sub_state TEXT', 'sub_until TEXT', 'sub_flag TEXT',
-    'revenue_month INTEGER DEFAULT 0', 'unpaid_total INTEGER DEFAULT 0', 'late_count INTEGER DEFAULT 0', 'presence_rate INTEGER DEFAULT -1']) {
+    'revenue_month INTEGER DEFAULT 0', 'unpaid_total INTEGER DEFAULT 0', 'late_count INTEGER DEFAULT 0', 'presence_rate INTEGER DEFAULT -1',
+    'first_seen TEXT']) {
     try { await db.prepare('ALTER TABLE registry ADD COLUMN ' + col).run(); } catch (e) { /* colonne déjà présente */ }
   }
+  await db.batch([
+    db.prepare(`CREATE TABLE IF NOT EXISTS platform_history (
+      day TEXT PRIMARY KEY,
+      schools INTEGER DEFAULT 0,
+      students INTEGER DEFAULT 0,
+      revenue_month INTEGER DEFAULT 0
+    )`),
+    db.prepare(`CREATE TABLE IF NOT EXISTS wiped_instances (
+      instance_id TEXT PRIMARY KEY,
+      at TEXT
+    )`),
+    /* Tables de sauvegarde cloud (créées ici aussi pour permettre la purge par le super-utilisateur) */
+    db.prepare(`CREATE TABLE IF NOT EXISTS cloud_backups (
+      account_key TEXT NOT NULL,
+      kind TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      data TEXT NOT NULL,
+      PRIMARY KEY (account_key, kind)
+    )`),
+    db.prepare(`CREATE TABLE IF NOT EXISTS cloud_history (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      account_key TEXT NOT NULL,
+      kind TEXT NOT NULL,
+      saved_at TEXT NOT NULL,
+      data TEXT NOT NULL
+    )`)
+  ]);
 }
 
 function checkAdmin(env, key) {
@@ -83,6 +111,21 @@ export async function onRequestPost({ request, env }) {
       } else if (action === 'clear') {
         if (target === 'all') await env.DB.prepare('UPDATE registry SET message = NULL, maintenance = 0, update_flag = NULL').run();
         else await env.DB.prepare('UPDATE registry SET message = NULL, maintenance = 0, update_flag = NULL WHERE instance_id = ?1').bind(target).run();
+      } else if (action === 'wipe') {
+        /* Suppression définitive : l'application de l'école effacera ses données
+           locales à son prochain contact (tombstone), puis cessera d'exister. */
+        await env.DB.batch([
+          env.DB.prepare('DELETE FROM registry WHERE instance_id = ?1').bind(target).run(),
+          env.DB.prepare('INSERT INTO wiped_instances (instance_id, at) VALUES (?1, ?2) ON CONFLICT(instance_id) DO NOTHING').bind(target, now)
+        ]);
+      } else if (action === 'purge') {
+        /* Purge des sauvegardes cloud d'une école (clé de groupe). */
+        const key = String(body.cloudKey || '').trim();
+        if (!key) return json({ error: 'Clé de sauvegarde manquante' }, 400);
+        await env.DB.batch([
+          env.DB.prepare('DELETE FROM cloud_backups WHERE account_key = ?1').bind(key).run(),
+          env.DB.prepare('DELETE FROM cloud_history WHERE account_key = ?1').bind(key).run()
+        ]);
       } else {
         return json({ error: 'Action inconnue' }, 400);
       }
@@ -96,9 +139,16 @@ export async function onRequestPost({ request, env }) {
   if (!instanceId || instanceId.length > 60) return json({ error: 'instanceId manquant' }, 400);
   const now = new Date().toISOString();
   try {
+    /* Suppression définitive demandée : on avise l'application une dernière fois
+       (elle effacera ses données locales) sans recréer son entrée du registre. */
+    const wiped = await env.DB.prepare('SELECT instance_id FROM wiped_instances WHERE instance_id = ?1').bind(instanceId).first();
+    if (wiped) {
+      await env.DB.prepare('DELETE FROM wiped_instances WHERE instance_id = ?1').bind(instanceId).run();
+      return json({ ok: true, message: '', maintenance: false, updateFlag: '', subFlag: '', wipeFlag: String(Date.now()) });
+    }
     await env.DB.prepare(
-      `INSERT INTO registry (instance_id, school_name, promoteur, phone, students, teachers, classes, version, last_seen, cloud_key, sub_state, sub_until, revenue_month, unpaid_total, late_count, presence_rate)
-       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16)
+      `INSERT INTO registry (instance_id, school_name, promoteur, phone, students, teachers, classes, version, last_seen, cloud_key, sub_state, sub_until, revenue_month, unpaid_total, late_count, presence_rate, first_seen)
+       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17)
        ON CONFLICT(instance_id) DO UPDATE SET
          school_name = ?2, promoteur = ?3, phone = ?4, students = ?5, teachers = ?6,
          classes = ?7, version = ?8, last_seen = ?9, cloud_key = ?10, sub_state = ?11, sub_until = ?12,
@@ -119,7 +169,8 @@ export async function onRequestPost({ request, env }) {
       Number(body.revenueMonth) || 0,
       Number(body.unpaidTotal) || 0,
       Number(body.lateCount) || 0,
-      Number(body.presenceRate !== undefined ? body.presenceRate : -1)
+      Number(body.presenceRate !== undefined ? body.presenceRate : -1),
+      now
     ).run();
     const row = await env.DB.prepare(
       'SELECT message, maintenance, update_flag, sub_flag FROM registry WHERE instance_id = ?1'
@@ -146,9 +197,22 @@ export async function onRequestGet({ request, env }) {
   try {
     await ensureSchema(env.DB);
     const { results } = await env.DB.prepare(
-      'SELECT instance_id, school_name, promoteur, phone, students, teachers, classes, version, last_seen, message, maintenance, update_flag, cloud_key, sub_state, sub_until, sub_flag, revenue_month, unpaid_total, late_count, presence_rate FROM registry ORDER BY last_seen DESC'
+      'SELECT instance_id, school_name, promoteur, phone, students, teachers, classes, version, last_seen, message, maintenance, update_flag, cloud_key, sub_state, sub_until, sub_flag, revenue_month, unpaid_total, late_count, presence_rate, first_seen FROM registry ORDER BY last_seen DESC'
     ).all();
-    return json({ ok: true, instances: results || [] });
+    const instances = results || [];
+    /* Instantané quotidien de la plateforme (croissance : écoles, élèves, recettes) */
+    const today = new Date().toISOString().slice(0, 10);
+    const schools = instances.length;
+    const students = instances.reduce((a, r) => a + (Number(r.students) || 0), 0);
+    const revenue = instances.reduce((a, r) => a + (Number(r.revenue_month) || 0), 0);
+    await env.DB.prepare(
+      `INSERT INTO platform_history (day, schools, students, revenue_month) VALUES (?1, ?2, ?3, ?4)
+       ON CONFLICT(day) DO UPDATE SET schools = ?2, students = ?3, revenue_month = ?4`
+    ).bind(today, schools, students, revenue).run();
+    const hist = await env.DB.prepare(
+      'SELECT day, schools, students, revenue_month FROM platform_history ORDER BY day ASC LIMIT 120'
+    ).all();
+    return json({ ok: true, instances, history: (hist.results || []) });
   } catch (e) {
     return json({ error: 'Erreur base de données : ' + e.message }, 500);
   }

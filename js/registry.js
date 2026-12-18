@@ -8,7 +8,7 @@
 
   const API = '/api/registry';
   const HEARTBEAT_MS = 60000;
-  const APP_VERSION = 'v45';
+  const APP_VERSION = 'v46';
   const UPDATE_KEY = 'gs_update_flag';
   const SUB_KEY = 'gs_sub_flag';
 
@@ -106,6 +106,18 @@
       });
       const out = await res.json().catch(() => ({}));
       if (!res.ok || !out.ok) return;
+      /* Suppression définitive de l'école par le super-utilisateur : effacement
+         local irréversible puis rechargement (plus de session, plus de heartbeat). */
+      if (out.wipeFlag) {
+        localStorage.setItem('gs_wipe_flag', out.wipeFlag);
+        const schoolId = DB.activeSchoolId();
+        try { DB.audit('Suppression', 'École supprimée définitivement de la plateforme par le super-utilisateur'); } catch (e) { /* hors session */ }
+        try { if (schoolId) DB.deleteSchool(schoolId); } catch (e) { /* école déjà absente */ }
+        DB.setSession(null);
+        U.toast('Cette école a été supprimée de la plateforme. Les données locales ont été effacées.', 'error');
+        setTimeout(() => location.reload(), 1800);
+        return;
+      }
       showBanner(out.message || '', out.maintenance);
       if (out.updateFlag && out.updateFlag !== localStorage.getItem(UPDATE_KEY)) {
         localStorage.setItem(UPDATE_KEY, out.updateFlag);
