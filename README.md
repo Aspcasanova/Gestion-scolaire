@@ -142,3 +142,11 @@ Les comptes et écoles de démonstration ont été **supprimés définitivement*
 - **Nouveau système de design** : typographie unifiée, ombres et arrondis harmonisés, boutons et formulaires affinés, tableaux plus lisibles, focus clavier visible, en-tête et barre latérale modernisés.
 - **Navigation groupée par domaine** : Pilotage · Vie scolaire · Finances · Personnel · Configuration (les rôles et accès restent inchangés).
 - **Dashboard de monitoring type SaaS** : KPI avec **tendances** (recettes du mois vs mois précédent, nouvelles inscriptions, taux de présence 7 jours), carte **🩺 Santé de l'établissement** avec barres de progression (recouvrement, présence, impayés), nouveau graphique **💳 encaissements par mode de paiement** (espèces, Orange Money, Wave, Moov…), effectifs par classe, et **🛰️ Activité récente** (dernières actions de l'équipe, cloisonnées par école).
+
+### 🛰️ Console Super — monitoring plateforme type SaaS (v45)
+- **Télémétrie enrichie** : chaque école remonte désormais dans son heartbeat (60 s) ses **recettes du mois, impayés, nombre d'élèves en retard d'échéance et taux de présence sur 7 jours** (nouvelles colonnes D1 ajoutées automatiquement).
+- **KPI plateforme** : écoles, en ligne maintenant, abonnements actifs / expirés, élèves (total), **recettes cumulées du mois toutes écoles**, écoles en version obsolète.
+- **Carte 🩺 Santé de la plateforme** : barres de progression (écoles en ligne, abonnements payants, versions à jour, présence moyenne, écoles avec impayés).
+- **Carte 🔔 Alertes à traiter** : écoles expirées ou expirant bientôt, versions obsolètes, maintenance active, écoles sans contact depuis plus de 24 h — avec boutons d'action directs (💳 Renouveler, 🧹 Réparer).
+- **Registre enrichi et filtrable** : recherche (école, promoteur, téléphone), filtres (En ligne, Hors ligne, Actifs, Expirent bientôt, Expirés, Essai, Version obsolète, Maintenance), colonnes recettes/impayés et présence par école.
+- Tous les outils existants sont conservés : message, maintenance globale ou ciblée, mise à jour forcée, réparation par école, gestion des abonnements, liens WhatsApp d'invitation.

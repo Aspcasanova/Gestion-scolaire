@@ -1,8 +1,8 @@
 /* 🛰️ Console Super-utilisateur (kalanko.com/#/super) — accessible de
    n'importe où avec la clé d'administration (variable ADMIN_KEY côté
-   Cloudflare). Liste toutes les installations enregistrées (écoles créées),
-   leur version, leur dernier contact, et permet les interventions à
-   distance : message, mode maintenance, mise à jour forcée. */
+   Cloudflare). Monitoring plateforme type SaaS : KPI, santé, alertes,
+   indicateurs financiers par école, interventions à distance (message,
+   maintenance, mise à jour, abonnement). */
 (function () {
   'use strict';
 
@@ -13,6 +13,9 @@
 
   const DEFAULT_PROM = "Bonjour 👋\nJe suis promoteur d'un établissement scolaire.\nJe souhaite créer mon école sur Kalanko Écoles (kalanko.com).\n\n🏫 Nom de l'école : \n📍 Ville / quartier : \n📞 Mon numéro : \n\n💰 Abonnement : 360 000 FCFA/an ou 30 000 FCFA/mois (1ʳᵉ année : + 100 000 FCFA d'installation et formation).\n📲 Dépôt : Orange Money / Wave — +223 90 90 36 29";
   const DEFAULT_DIR = "Bonjour 👋\nJe suis directeur d'une école.\nJe souhaite gérer mon école sur Kalanko Écoles (kalanko.com).\n\n🏫 Nom de l'école : \n📍 Ville / quartier : \n📞 Mon numéro : \n\n💰 Abonnement : 360 000 FCFA/an ou 30 000 FCFA/mois (1ʳᵉ année : + 100 000 FCFA d'installation et formation).\n📲 Dépôt : Orange Money / Wave — +223 90 90 36 29";
+
+  /* Filtres persistés entre les rafraîchissements automatiques */
+  const filterState = { q: '', group: 'all' };
 
   function waUrl(phone, msg) {
     let digits = String(phone || '').replace(/\D/g, '');
@@ -33,6 +36,19 @@
     return `il y a ${Math.floor(h / 24)} j`;
   }
 
+  function isOnline(r) { return r.last_seen && (Date.now() - new Date(r.last_seen).getTime()) < 5 * 60000; }
+  function isOutdated(r) { return r.version && r.version !== U.Remote.APP_VERSION; }
+
+  function subGroup(r) {
+    if (r.sub_state === 'expire') return 'expire';
+    if (r.sub_state === 'actif-fin' || r.sub_state === 'essai-fin') return 'expiring';
+    if (r.sub_state === 'actif') return 'actif';
+    if (r.sub_state === 'essai' || !r.sub_state) return 'trial';
+    return 'trial';
+  }
+
+  function fcfa(n) { return (Number(n) || 0).toLocaleString('fr-FR') + ' F'; }
+
   async function action(target, action, extra) {
     const res = await fetch(API, {
       method: 'POST',
@@ -49,7 +65,7 @@
         <div class="login-card" style="max-width:520px">
           <div class="logo">🛰️</div>
           <h1>Console Super-utilisateur</h1>
-          <p class="sub">Écoles créées, maintenance et mises à jour à distance</p>
+          <p class="sub">Monitoring plateforme — écoles, abonnements, maintenance</p>
           <form id="super-login">
             <div class="field" style="margin-bottom:12px">
               <label>Clé d'administration</label>
@@ -79,10 +95,7 @@
     });
   }
 
-  function renderDashboard(view) {
-    const cfg = (DB.platform().adminConfig = DB.platform().adminConfig || {});
-    const msgProm = cfg.waMsgProm !== undefined ? cfg.waMsgProm : DEFAULT_PROM;
-    const msgDir = cfg.waMsgDir !== undefined ? cfg.waMsgDir : DEFAULT_DIR;
+  function shell(view) {
     view.innerHTML = `
       <div class="page-head">
         <h2>🛰️ Écoles du groupe</h2>
@@ -94,34 +107,50 @@
           <button class="btn secondary" id="btn-logout-super">⏻ Quitter</button>
         </div>
       </div>
-      <p style="color:var(--muted);margin-top:-6px;font-size:13px">
-        Chaque application installée se déclare et bat un heartbeat toutes les 60 s (connexion requise).
-        « En ligne » = heartbeat il y a moins de 5 minutes.
+      <p style="color:var(--muted);margin-top:-6px;font-size:12.5px">
+        Chaque application bat un heartbeat toutes les 60 s (connexion requise) et remonte ses indicateurs :
+        effectifs, recettes du mois, impayés, présence. « En ligne » = heartbeat il y a moins de 5 minutes.
+        Actualisation automatique toutes les 30 s.
       </p>
-      <div class="card" style="margin-bottom:14px">
+      <div class="grid-stats" id="super-kpis"></div>
+      <div class="chart-duo">
+        <div class="card"><h3>🩺 Santé de la plateforme</h3><div id="super-health"><p style="color:var(--muted);font-size:13px">Chargement…</p></div></div>
+        <div class="card"><h3>🔔 Alertes à traiter</h3><div id="super-alerts"><p style="color:var(--muted);font-size:13px">Chargement…</p></div></div>
+      </div>
+      <div class="card" style="margin-top:14px">
         <h3>📲 Liens d'invitation WhatsApp</h3>
-        <p style="color:var(--muted);font-size:13px;margin-top:-4px">
+        <p style="color:var(--muted);font-size:12.5px;margin-top:-4px">
           Renseignez votre numéro WhatsApp : les liens générés ouvrent une conversation avec vous,
           message pré-rempli. Partagez-les aux promoteurs et directeurs — ils créent leur école
           avec votre accompagnement direct.
         </p>
         <div class="form-actions">
-          <input id="wa-number" placeholder="Votre numéro WhatsApp (ex. 76 00 00 00)" value="${U.esc(cfg.superWhatsapp || '')}" style="max-width:280px">
+          <input id="wa-number" placeholder="Votre numéro WhatsApp (ex. 76 00 00 00)" value="${U.esc((DB.platform().adminConfig || {}).superWhatsapp || '')}" style="max-width:280px">
           <button class="btn" id="btn-wa-save">💾 Enregistrer</button>
         </div>
-        ${cfg.superWhatsapp ? `
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px">
-          <div class="field"><label>Message promoteur</label><textarea id="wa-msg-prom" rows="5" style="width:100%">${U.esc(msgProm)}</textarea></div>
-          <div class="field"><label>Message directeur</label><textarea id="wa-msg-dir" rows="5" style="width:100%">${U.esc(msgDir)}</textarea></div>
+        <div id="wa-links"></div>
+      </div>
+      <div class="page-head" style="margin-top:20px">
+        <h2 style="font-size:16px">🏫 Registre des écoles</h2>
+        <div class="filters" style="margin:0">
+          <input type="search" id="super-q" placeholder="🔍 Rechercher une école, un promoteur…" value="${U.esc(filterState.q)}">
+          <select id="super-group">
+            <option value="all">Toutes</option>
+            <option value="online">En ligne</option>
+            <option value="offline">Hors ligne</option>
+            <option value="actif">Abonnement actif</option>
+            <option value="expiring">Expirent bientôt</option>
+            <option value="expire">Expirés</option>
+            <option value="trial">En essai</option>
+            <option value="outdated">Version obsolète</option>
+            <option value="maintenance">En maintenance</option>
+          </select>
         </div>
-        <div class="form-actions">
-          <a class="btn secondary" target="_blank" rel="noopener" href="${waUrl(cfg.superWhatsapp, msgProm)}">🏫 Tester le lien promoteur</a>
-          <button class="btn small secondary" data-copy-wa="prom">📋 Copier le lien promoteur</button>
-          <a class="btn secondary" target="_blank" rel="noopener" href="${waUrl(cfg.superWhatsapp, msgDir)}">🎓 Tester le lien directeur</a>
-          <button class="btn small secondary" data-copy-wa="dir">📋 Copier le lien directeur</button>
-        </div>` : '<p style="font-size:12.5px;color:var(--muted)">Enregistrez votre numéro pour générer les liens et messages.</p>'}
       </div>
       <div id="super-list"><div class="card"><p>Chargement…</p></div></div>`;
+
+    const cfg = (DB.platform().adminConfig = DB.platform().adminConfig || {});
+    renderWaLinks(view, cfg.superWhatsapp || '');
 
     view.querySelector('#btn-wa-save').onclick = () => {
       const num = view.querySelector('#wa-number').value.trim();
@@ -133,23 +162,14 @@
       if (md) cfg.waMsgDir = md.value;
       DB.savePlatform();
       U.toast('Numéro WhatsApp enregistré', 'success');
-      renderDashboard(view);
+      renderWaLinks(view, num);
     };
-    view.querySelectorAll('[data-copy-wa]').forEach((b) => {
-      b.onclick = () => {
-        const url = waUrl(cfg.superWhatsapp, b.dataset.copyWa === 'prom' ? msgProm : msgDir);
-        if (navigator.clipboard) navigator.clipboard.writeText(url).then(() => U.toast('Lien copié — collez-le dans WhatsApp', 'success'));
-        else U.toast('Copie non supportée sur ce navigateur', 'error');
-      };
-    });
-
 
     view.querySelector('#btn-logout-super').onclick = () => {
       sessionStorage.removeItem(SS_KEY);
       loginCard(view);
     };
     view.querySelector('#btn-refresh').onclick = () => loadList(view);
-
     view.querySelector('#btn-msg-all').onclick = () => promptMessage(view, 'all');
     view.querySelector('#btn-maint-all').onclick = () => {
       U.confirmDialog('🛠️ Activer le mode maintenance sur TOUTES les écoles ? (bannière rouge affichée, données locales intactes)', async () => {
@@ -164,11 +184,55 @@
       });
     };
 
+    view.querySelector('#super-group').value = filterState.group;
+    view.querySelector('#super-q').addEventListener('input', () => {
+      filterState.q = view.querySelector('#super-q').value;
+      applyTableFilters(view);
+    });
+    view.querySelector('#super-group').addEventListener('change', () => {
+      filterState.group = view.querySelector('#super-group').value;
+      applyTableFilters(view);
+    });
+
     loadList(view);
     const timer = setInterval(() => {
       if (!document.body.contains(view)) { clearInterval(timer); return; }
       loadList(view, true);
     }, 30000);
+  }
+
+  function renderWaLinks(view, phone) {
+    const cfg = (DB.platform().adminConfig = DB.platform().adminConfig || {});
+    const msgProm = cfg.waMsgProm !== undefined ? cfg.waMsgProm : DEFAULT_PROM;
+    const msgDir = cfg.waMsgDir !== undefined ? cfg.waMsgDir : DEFAULT_DIR;
+    const box = view.querySelector('#wa-links');
+    if (!box) return;
+    if (!phone) {
+      box.innerHTML = '<p style="font-size:12.5px;color:var(--muted)">Enregistrez votre numéro pour générer les liens et messages.</p>';
+      return;
+    }
+    box.innerHTML = `
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px">
+        <div class="field"><label>Message promoteur</label><textarea id="wa-msg-prom" rows="5" style="width:100%">${U.esc(msgProm)}</textarea></div>
+        <div class="field"><label>Message directeur</label><textarea id="wa-msg-dir" rows="5" style="width:100%">${U.esc(msgDir)}</textarea></div>
+      </div>
+      <div class="form-actions">
+        <a class="btn secondary" target="_blank" rel="noopener" href="${waUrl(phone, msgProm)}">🏫 Tester le lien promoteur</a>
+        <button class="btn small secondary" data-copy-wa="prom">📋 Copier le lien promoteur</button>
+        <a class="btn secondary" target="_blank" rel="noopener" href="${waUrl(phone, msgDir)}">🎓 Tester le lien directeur</a>
+        <button class="btn small secondary" data-copy-wa="dir">📋 Copier le lien directeur</button>
+      </div>`;
+    box.querySelectorAll('[data-copy-wa]').forEach((b) => {
+      b.onclick = () => {
+        const url = waUrl(phone, b.dataset.copyWa === 'prom' ? msgProm : msgDir);
+        if (navigator.clipboard) navigator.clipboard.writeText(url).then(() => U.toast('Lien copié — collez-le dans WhatsApp', 'success'));
+        else U.toast('Copie non supportée sur ce navigateur', 'error');
+      };
+    });
+  }
+
+  function renderDashboard(view) {
+    shell(view);
   }
 
   function promptMessage(view, target) {
@@ -237,6 +301,179 @@
     U.openModal("💳 Abonnement de l'école", box);
   }
 
+  /* ---------- Monitoring : KPI, santé, alertes ---------- */
+  function renderKpis(view, rows) {
+    const box = view.querySelector('#super-kpis');
+    if (!box) return;
+    const online = rows.filter(isOnline).length;
+    const active = rows.filter((r) => subGroup(r) === 'actif').length;
+    const expiring = rows.filter((r) => subGroup(r) === 'expiring').length;
+    const expired = rows.filter((r) => r.sub_state === 'expire').length;
+    const students = rows.reduce((a, r) => a + (Number(r.students) || 0), 0);
+    const revenue = rows.reduce((a, r) => a + (Number(r.revenue_month) || 0), 0);
+    const outdated = rows.filter(isOutdated).length;
+    box.innerHTML = `
+      <div class="stat"><div class="ico green">🏫</div><div><div class="val" data-count="${rows.length}">0</div><div class="lbl">Écoles sur la plateforme</div></div></div>
+      <div class="stat"><div class="ico ${online === rows.length ? 'green' : 'gold'}">📡</div><div><div class="val" data-count="${online}">0</div><div class="lbl">En ligne maintenant</div></div></div>
+      <div class="stat"><div class="ico green">💳</div><div><div class="val" data-count="${active}">0</div><div class="lbl">Abonnements actifs</div>${expiring ? `<span class="trend down">${expiring} expirent bientôt</span>` : ''}</div></div>
+      <div class="stat"><div class="ico ${expired ? 'red' : 'blue'}">🔒</div><div><div class="val" data-count="${expired}">0</div><div class="lbl">Abonnements expirés</div></div></div>
+      <div class="stat"><div class="ico blue">🧑‍🎓</div><div><div class="val" data-count="${students}">0</div><div class="lbl">Élèves (toutes écoles)</div></div></div>
+      <div class="stat"><div class="ico gold">💰</div><div><div class="val">${fcfa(revenue)}</div><div class="lbl">Recettes du mois (toutes écoles)</div></div></div>
+      ${outdated ? `<div class="stat"><div class="ico red">⬆️</div><div><div class="val" data-count="${outdated}">0</div><div class="lbl">Écoles en version obsolète</div></div></div>` : ''}`;
+    if (window.Charts) Charts.animateCounters(box);
+  }
+
+  function healthRow(label, pct, val, danger) {
+    return `<div class="health-row"><span class="h-lbl">${label}</span>
+      <div class="progress"><div class="progress-bar ${danger ? 'danger' : ''}" style="width:${Math.max(0, Math.min(100, pct))}%"></div></div>
+      <span class="h-val">${val}</span></div>`;
+  }
+
+  function renderHealth(view, rows) {
+    const box = view.querySelector('#super-health');
+    if (!box) return;
+    if (!rows.length) { box.innerHTML = '<p style="color:var(--muted);font-size:13px">Aucune école enregistrée.</p>'; return; }
+    const online = rows.filter(isOnline).length;
+    const paying = rows.filter((r) => ['actif', 'actif-fin'].includes(r.sub_state)).length;
+    const uptodate = rows.filter((r) => !isOutdated(r)).length;
+    const withData = rows.filter((r) => Number(r.presence_rate) >= 0);
+    const presence = withData.length ? Math.round(withData.reduce((a, r) => a + Number(r.presence_rate), 0) / withData.length) : null;
+    const withUnpaid = rows.filter((r) => Number(r.unpaid_total) > 0).length;
+    box.innerHTML =
+      healthRow('📡 Écoles en ligne', rows.length ? (online / rows.length) * 100 : 0, `${online}/${rows.length}`, online === 0 && rows.length > 0) +
+      healthRow('💳 Abonnements payants', rows.length ? (paying / rows.length) * 100 : 0, `${paying}/${rows.length}`, paying === 0) +
+      healthRow('⬆️ Versions à jour', rows.length ? (uptodate / rows.length) * 100 : 0, `${uptodate}/${rows.length}`, uptodate < rows.length) +
+      (presence !== null ? healthRow('✅ Présence moyenne (7 j)', presence, presence + '%', presence < 80) : '') +
+      healthRow('⚠️ Écoles avec impayés', rows.length ? (withUnpaid / rows.length) * 100 : 0, `${withUnpaid}/${rows.length}`, false);
+  }
+
+  function renderAlerts(view, rows) {
+    const box = view.querySelector('#super-alerts');
+    if (!box) return;
+    const alerts = [];
+    rows.forEach((r) => {
+      const name = r.school_name || 'École';
+      if (r.sub_state === 'expire') alerts.push({ r, cls: 'danger', ico: '🔒', txt: `Abonnement expiré — saisie bloquée` });
+      else if (subGroup(r) === 'expiring') alerts.push({ r, cls: 'warn', ico: '⏳', txt: `Abonnement expire bientôt${r.sub_until ? ' le ' + new Date(r.sub_until).toLocaleDateString('fr-FR') : ''}` });
+      if (isOutdated(r)) alerts.push({ r, cls: 'warn', ico: '⬆️', txt: `Version ${r.version} obsolète (actuelle : ${U.Remote.APP_VERSION})` });
+      if (r.maintenance) alerts.push({ r, cls: 'danger', ico: '🛠️', txt: `En mode maintenance` });
+      if (r.last_seen && (Date.now() - new Date(r.last_seen).getTime()) > 24 * 3600000) alerts.push({ r, cls: 'warn', ico: '📴', txt: `Aucun contact depuis ${since(r.last_seen)}` });
+    });
+    if (!alerts.length) {
+      box.innerHTML = '<p style="color:var(--ok);font-size:13px">✅ Aucune alerte — toutes les écoles sont en ordre.</p>';
+      return;
+    }
+    alerts.sort((a, b) => (a.cls === 'danger' ? -1 : 1) - (b.cls === 'danger' ? -1 : 1));
+    box.innerHTML = alerts.slice(0, 8).map((a) => `
+      <div style="display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px dashed var(--border);flex-wrap:wrap">
+        <span>${a.ico}</span>
+        <div style="flex:1;min-width:180px;font-size:12.5px">
+          <b>${U.esc(a.r.school_name || 'École')}</b> — <span style="color:var(--${a.cls})">${U.esc(a.txt)}</span>
+        </div>
+        ${a.cls === 'danger' && (a.r.sub_state === 'expire' || subGroup(a.r) === 'expiring') ? `<button class="btn small" data-sub="${a.r.instance_id}">💳 Renouveler</button>` : ''}
+        ${isOutdated(a.r) || a.r.maintenance ? `<button class="btn small secondary" data-repair="${a.r.instance_id}">🧹 Réparer</button>` : ''}
+      </div>`).join('');
+    bindRowActions(view, box);
+  }
+
+  function tableFilter(r) {
+    const q = filterState.q.trim().toLowerCase();
+    if (q && !`${r.school_name || ''} ${r.promoteur || ''} ${r.phone || ''} ${r.instance_id}`.toLowerCase().includes(q)) return false;
+    const g = filterState.group;
+    if (g === 'all') return true;
+    if (g === 'online') return isOnline(r);
+    if (g === 'offline') return !isOnline(r);
+    if (g === 'actif') return subGroup(r) === 'actif';
+    if (g === 'expiring') return subGroup(r) === 'expiring';
+    if (g === 'expire') return r.sub_state === 'expire';
+    if (g === 'trial') return subGroup(r) === 'trial';
+    if (g === 'outdated') return isOutdated(r);
+    if (g === 'maintenance') return !!r.maintenance;
+    return true;
+  }
+
+  function applyTableFilters(view) {
+    const tbody = view.querySelector('#super-tbody');
+    if (!tbody || !tbody._rows) return;
+    const rows = tbody._rows.filter(tableFilter);
+    tbody.innerHTML = rows.map(rowHTML).join('');
+    bindRowActions(view, tbody);
+    const empty = view.querySelector('#super-empty');
+    if (empty) empty.style.display = rows.length ? 'none' : '';
+  }
+
+  function rowHTML(r) {
+    const online = isOnline(r);
+    const flags = [
+      r.message ? '<span class="badge info">📢 message</span>' : '',
+      r.maintenance ? '<span class="badge danger">🛠️ maintenance</span>' : '',
+      r.update_flag ? '<span class="badge warn">⬆️ màj demandée</span>' : ''
+    ].filter(Boolean).join(' ');
+    const cloud = r.cloud_key ? '<span class="badge ok">☁️</span>' : '';
+    const hasFinance = Number(r.revenue_month) > 0 || Number(r.unpaid_total) > 0;
+    const presence = Number(r.presence_rate);
+    return `<tr>
+      <td><b>${U.esc(r.school_name || 'École')}</b> ${cloud}<br><span style="font-size:11px;color:var(--muted)">${U.esc(r.instance_id)}</span></td>
+      <td>${U.esc(r.promoteur || '—')}<br><span style="font-size:11px;color:var(--muted)">${U.esc(r.phone || '—')}</span></td>
+      <td>${subBadge(r)}</td>
+      <td>${r.students} él. · ${r.teachers} pers.<br><span style="font-size:11px;color:var(--muted)">${r.classes} classe(s)</span></td>
+      <td>${hasFinance ? `<span style="font-weight:700;color:var(--ok)">${fcfa(r.revenue_month)}</span><br><span style="font-size:11px;color:var(--danger)">${Number(r.unpaid_total) > 0 ? '⚠️ ' + fcfa(r.unpaid_total) + ' impayés' : 'à jour'}</span>` : '<span class="badge muted">—</span>'}</td>
+      <td>${presence >= 0 ? `<span class="badge ${presence >= 92 ? 'ok' : presence >= 80 ? 'warn' : 'danger'}">${presence}%</span>` : '<span class="badge muted">—</span>'}${Number(r.late_count) > 0 ? `<br><span style="font-size:11px;color:var(--warn)">${r.late_count} en retard</span>` : ''}</td>
+      <td><span class="badge ${r.version === U.Remote.APP_VERSION ? 'ok' : 'warn'}">${U.esc(r.version || '?')}</span></td>
+      <td>${U.esc(since(r.last_seen))}</td>
+      <td>${online ? '<span class="badge ok">En ligne</span>' : '<span class="badge muted">Hors ligne</span>'}${flags ? '<br>' + flags : ''}</td>
+      <td><div class="actions-cell">
+        <button class="btn small secondary" data-msg="${r.instance_id}" title="Message">📢</button>
+        <button class="btn small ${r.maintenance ? 'gold' : 'danger'}" data-maint="${r.instance_id}" data-on="${r.maintenance ? 0 : 1}" title="${r.maintenance ? 'Désactiver la maintenance' : 'Mode maintenance'}">🛠️</button>
+        <button class="btn small secondary" data-update="${r.instance_id}" title="Forcer la mise à jour">⬆️</button>
+        <button class="btn small secondary" data-repair="${r.instance_id}" title="Réparer : effacer message, maintenance et mise à jour de CETTE école uniquement">🧹</button>
+        <button class="btn small secondary" data-sub="${r.instance_id}" title="Abonnement">💳</button>
+        <button class="btn small danger" data-del="${r.instance_id}" title="Retirer du registre">🗑️</button>
+      </div></td>
+    </tr>`;
+  }
+
+  function bindRowActions(view, scope) {
+    scope.querySelectorAll('[data-msg]').forEach((b) => { b.onclick = () => promptMessage(view, b.dataset.msg); });
+    scope.querySelectorAll('[data-maint]').forEach((b) => {
+      b.onclick = async () => {
+        try {
+          await action(b.dataset.maint, 'maintenance', { on: b.dataset.on === '1' });
+          U.toast(b.dataset.on === '1' ? 'Maintenance activée' : 'Maintenance désactivée', 'success');
+          loadList(view);
+        } catch (e) { U.toast(e.message, 'error'); }
+      };
+    });
+    scope.querySelectorAll('[data-update]').forEach((b) => {
+      b.onclick = () => {
+        U.confirmDialog("⬆️ Forcer la mise à jour de cette installation ? Elle rechargera automatiquement avec la dernière version.", async () => {
+          try { await action(b.dataset.update, 'update'); U.toast('Mise à jour déclenchée', 'success'); loadList(view); }
+          catch (e) { U.toast(e.message, 'error'); }
+        });
+      };
+    });
+    scope.querySelectorAll('[data-repair]').forEach((b) => {
+      b.onclick = () => {
+        U.confirmDialog("🧹 Réparer cette école ? (efface message, maintenance et mise à jour forcée de CETTE école uniquement — les autres ne sont pas touchées)", async () => {
+          try {
+            await action(b.dataset.repair, 'clear');
+            U.toast('École réparée — consignes effacées', 'success');
+            loadList(view);
+          } catch (e) { U.toast(e.message, 'error'); }
+        });
+      };
+    });
+    scope.querySelectorAll('[data-sub]').forEach((b) => { b.onclick = () => subModal(view, b.dataset.sub); });
+    scope.querySelectorAll('[data-del]').forEach((b) => {
+      b.onclick = () => {
+        U.confirmDialog('Retirer cette installation du registre ? (données de l\'école intactes)', async () => {
+          try { await action(b.dataset.del, 'delete'); U.toast('Retirée du registre', 'success'); loadList(view); }
+          catch (e) { U.toast(e.message, 'error'); }
+        });
+      };
+    });
+  }
+
   async function loadList(view, silent) {
     const list = view.querySelector('#super-list');
     if (!list) return;
@@ -245,80 +482,22 @@
       const out = await res.json().catch(() => ({}));
       if (!res.ok || !out.ok) throw new Error(out.error || 'Erreur HTTP ' + res.status);
       const rows = out.instances || [];
+      renderKpis(view, rows);
+      renderHealth(view, rows);
+      renderAlerts(view, rows);
       if (!rows.length) {
         list.innerHTML = `<div class="card empty"><div class="ico">🏫</div><p>Aucune installation enregistrée pour le moment.<br>
           Dès qu'un promoteur ouvre l'application en ligne, elle apparaît ici (60 s max).</p></div>`;
         return;
       }
       list.innerHTML = `<div class="table-wrap"><table>
-        <thead><tr><th>École</th><th>Promoteur</th><th>Contact</th><th>Abonnement</th><th>Effectifs</th><th>Version</th><th>Dernier contact</th><th>Statut</th><th></th></tr></thead>
-        <tbody>${rows.map((r) => {
-          const online = r.last_seen && (Date.now() - new Date(r.last_seen).getTime()) < 5 * 60000;
-          const flags = [
-            r.message ? '<span class="badge info">📢 message</span>' : '',
-            r.maintenance ? '<span class="badge danger">🛠️ maintenance</span>' : '',
-            r.update_flag ? '<span class="badge warn">⬆️ màj demandée</span>' : ''
-          ].filter(Boolean).join(' ');
-          const cloud = r.cloud_key ? '<span class="badge ok">☁️</span>' : '';
-          return `<tr>
-            <td><b>${U.esc(r.school_name || 'École')}</b> ${cloud}<br><span style="font-size:11px;color:var(--muted)">${U.esc(r.instance_id)}</span></td>
-            <td>${U.esc(r.promoteur || '—')}</td>
-            <td>${U.esc(r.phone || '—')}</td>
-            <td>${subBadge(r)}</td>
-            <td>${r.students} él. · ${r.teachers} pers. · ${r.classes} cl.</td>
-            <td><span class="badge ${r.version === U.Remote.APP_VERSION ? 'ok' : 'warn'}">${U.esc(r.version || '?')}</span></td>
-            <td>${U.esc(since(r.last_seen))}</td>
-            <td>${online ? '<span class="badge ok">En ligne</span>' : '<span class="badge muted">Hors ligne</span>'}${flags ? '<br>' + flags : ''}</td>
-            <td><div class="actions-cell">
-              <button class="btn small secondary" data-msg="${r.instance_id}" title="Message">📢</button>
-              <button class="btn small ${r.maintenance ? 'gold' : 'danger'}" data-maint="${r.instance_id}" data-on="${r.maintenance ? 0 : 1}" title="${r.maintenance ? 'Désactiver la maintenance' : 'Mode maintenance'}">🛠️</button>
-              <button class="btn small secondary" data-update="${r.instance_id}" title="Forcer la mise à jour">⬆️</button>
-              <button class="btn small secondary" data-repair="${r.instance_id}" title="Réparer : effacer message, maintenance et mise à jour de CETTE école uniquement">🧹</button>
-              <button class="btn small secondary" data-sub="${r.instance_id}" title="Abonnement">💳</button>
-              <button class="btn small danger" data-del="${r.instance_id}" title="Retirer du registre">🗑️</button>
-            </div></td>
-          </tr>`;
-        }).join('')}</tbody>
-      </table></div>`;
-
-      list.querySelectorAll('[data-msg]').forEach((b) => { b.onclick = () => promptMessage(view, b.dataset.msg); });
-      list.querySelectorAll('[data-maint]').forEach((b) => {
-        b.onclick = async () => {
-          try {
-            await action(b.dataset.maint, 'maintenance', { on: b.dataset.on === '1' });
-            U.toast(b.dataset.on === '1' ? 'Maintenance activée' : 'Maintenance désactivée', 'success');
-            loadList(view);
-          } catch (e) { U.toast(e.message, 'error'); }
-        };
-      });
-      list.querySelectorAll('[data-update]').forEach((b) => {
-        b.onclick = () => {
-          U.confirmDialog("⬆️ Forcer la mise à jour de cette installation ? Elle rechargera automatiquement avec la dernière version.", async () => {
-            try { await action(b.dataset.update, 'update'); U.toast('Mise à jour déclenchée', 'success'); loadList(view); }
-            catch (e) { U.toast(e.message, 'error'); }
-          });
-        };
-      });
-      list.querySelectorAll('[data-repair]').forEach((b) => {
-        b.onclick = () => {
-          U.confirmDialog("🧹 Réparer cette école ? (efface message, maintenance et mise à jour forcée de CETTE école uniquement — les autres ne sont pas touchées)", async () => {
-            try {
-              await action(b.dataset.repair, 'clear');
-              U.toast('École réparée — consignes effacées', 'success');
-              loadList(view);
-            } catch (e) { U.toast(e.message, 'error'); }
-          });
-        };
-      });
-      list.querySelectorAll('[data-sub]').forEach((b) => { b.onclick = () => subModal(view, b.dataset.sub); });
-      list.querySelectorAll('[data-del]').forEach((b) => {
-        b.onclick = () => {
-          U.confirmDialog('Retirer cette installation du registre ? (données de l\'école intactes)', async () => {
-            try { await action(b.dataset.del, 'delete'); U.toast('Retirée du registre', 'success'); loadList(view); }
-            catch (e) { U.toast(e.message, 'error'); }
-          });
-        };
-      });
+        <thead><tr><th>École</th><th>Promoteur</th><th>Abonnement</th><th>Effectifs</th><th>Recettes / impayés</th><th>Présence</th><th>Version</th><th>Dernier contact</th><th>Statut</th><th></th></tr></thead>
+        <tbody id="super-tbody"></tbody>
+      </table></div>
+      <p id="super-empty" style="display:none;color:var(--muted);font-size:13px;padding:10px 4px">Aucune école ne correspond à ce filtre.</p>`;
+      const tbody = view.querySelector('#super-tbody');
+      tbody._rows = rows;
+      applyTableFilters(view);
     } catch (e) {
       if (!silent) list.innerHTML = `<div class="card"><p style="color:var(--danger)">Console : ${U.esc(e.message)}</p></div>`;
     }

@@ -32,7 +32,8 @@ async function ensureSchema(db) {
       cloud_key TEXT
     )`)
   ]);
-  for (const col of ['sub_state TEXT', 'sub_until TEXT', 'sub_flag TEXT']) {
+  for (const col of ['sub_state TEXT', 'sub_until TEXT', 'sub_flag TEXT',
+    'revenue_month INTEGER DEFAULT 0', 'unpaid_total INTEGER DEFAULT 0', 'late_count INTEGER DEFAULT 0', 'presence_rate INTEGER DEFAULT -1']) {
     try { await db.prepare('ALTER TABLE registry ADD COLUMN ' + col).run(); } catch (e) { /* colonne déjà présente */ }
   }
 }
@@ -96,11 +97,12 @@ export async function onRequestPost({ request, env }) {
   const now = new Date().toISOString();
   try {
     await env.DB.prepare(
-      `INSERT INTO registry (instance_id, school_name, promoteur, phone, students, teachers, classes, version, last_seen, cloud_key, sub_state, sub_until)
-       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)
+      `INSERT INTO registry (instance_id, school_name, promoteur, phone, students, teachers, classes, version, last_seen, cloud_key, sub_state, sub_until, revenue_month, unpaid_total, late_count, presence_rate)
+       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16)
        ON CONFLICT(instance_id) DO UPDATE SET
          school_name = ?2, promoteur = ?3, phone = ?4, students = ?5, teachers = ?6,
-         classes = ?7, version = ?8, last_seen = ?9, cloud_key = ?10, sub_state = ?11, sub_until = ?12`
+         classes = ?7, version = ?8, last_seen = ?9, cloud_key = ?10, sub_state = ?11, sub_until = ?12,
+         revenue_month = ?13, unpaid_total = ?14, late_count = ?15, presence_rate = ?16`
     ).bind(
       instanceId,
       String(body.schoolName || '').slice(0, 120) || 'École',
@@ -113,7 +115,11 @@ export async function onRequestPost({ request, env }) {
       now,
       String(body.cloudKey || '').slice(0, 60),
       String(body.subState || '').slice(0, 20),
-      String(body.subUntil || '').slice(0, 30)
+      String(body.subUntil || '').slice(0, 30),
+      Number(body.revenueMonth) || 0,
+      Number(body.unpaidTotal) || 0,
+      Number(body.lateCount) || 0,
+      Number(body.presenceRate !== undefined ? body.presenceRate : -1)
     ).run();
     const row = await env.DB.prepare(
       'SELECT message, maintenance, update_flag, sub_flag FROM registry WHERE instance_id = ?1'
@@ -140,7 +146,7 @@ export async function onRequestGet({ request, env }) {
   try {
     await ensureSchema(env.DB);
     const { results } = await env.DB.prepare(
-      'SELECT instance_id, school_name, promoteur, phone, students, teachers, classes, version, last_seen, message, maintenance, update_flag, cloud_key, sub_state, sub_until, sub_flag FROM registry ORDER BY last_seen DESC'
+      'SELECT instance_id, school_name, promoteur, phone, students, teachers, classes, version, last_seen, message, maintenance, update_flag, cloud_key, sub_state, sub_until, sub_flag, revenue_month, unpaid_total, late_count, presence_rate FROM registry ORDER BY last_seen DESC'
     ).all();
     return json({ ok: true, instances: results || [] });
   } catch (e) {

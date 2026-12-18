@@ -8,7 +8,7 @@
 
   const API = '/api/registry';
   const HEARTBEAT_MS = 60000;
-  const APP_VERSION = 'v44';
+  const APP_VERSION = 'v45';
   const UPDATE_KEY = 'gs_update_flag';
   const SUB_KEY = 'gs_sub_flag';
 
@@ -66,6 +66,23 @@
       const d = DB.load();
       const promoteurs = DB.users().filter((u) => u.role === 'promoteur').map((u) => u.name).join(', ');
       const sub = DB.subscription();
+      /* Télémétrie de monitoring : indicateurs financiers et de vie scolaire */
+      const month = U.todayISO().slice(0, 7);
+      const revenueMonth = d.payments
+        .filter((p) => U.monthKey(p.date) === month)
+        .reduce((a, p) => a + (Number(p.amount) || 0), 0);
+      let unpaidTotal = 0, lateCount = 0;
+      d.students.filter((s) => s.status !== 'radié').forEach((s) => {
+        const due = U.dueForStudent(s);
+        const bal = Math.max(0, due - U.paidForStudent(s.id));
+        unpaidTotal += bal;
+        if (U.overdueForStudent(s) > 0) lateCount += 1;
+      });
+      const weekAgo = (() => { const dt = new Date(); dt.setDate(dt.getDate() - 6); return dt.toISOString().slice(0, 10); })();
+      const weekAtt = d.attendance.filter((a) => a.date >= weekAgo);
+      const presenceRate = weekAtt.length
+        ? Math.round((weekAtt.filter((a) => a.status !== 'absent').length / weekAtt.length) * 100)
+        : -1;
       const res = await fetch(API, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -80,7 +97,11 @@
           version: APP_VERSION,
           cloudKey: (DB.platform().cloud && DB.platform().cloud.key) || '',
           subState: sub ? sub.state : '',
-          subUntil: sub && sub.until ? new Date(sub.until).toISOString() : ''
+          subUntil: sub && sub.until ? new Date(sub.until).toISOString() : '',
+          revenueMonth,
+          unpaidTotal,
+          lateCount,
+          presenceRate
         })
       });
       const out = await res.json().catch(() => ({}));
