@@ -117,6 +117,39 @@
           })()}
         </div>
 
+        ${(function () {
+          if (App.currentUser().role !== 'promoteur') return '';
+          const sub = DB.subscription();
+          if (!sub) return '';
+          const dateFr = new Date(sub.until).toLocaleDateString('fr-FR');
+          const badges = {
+            'essai': '<span class="badge info">Période d\'essai</span>',
+            'essai-fin': `<span class="badge warn">Essai — ${sub.daysLeft} j restants</span>`,
+            'actif': '<span class="badge ok">Abonnement actif</span>',
+            'actif-fin': `<span class="badge warn">Expire dans ${sub.daysLeft} j</span>`,
+            'expire': '<span class="badge danger">Expiré — saisie bloquée</span>'
+          };
+          const hist = (sub.payments || []).slice(0, 5).map((p) =>
+            `<tr><td>${U.esc(U.fmtDate(new Date(p.at).toISOString().slice(0, 10)))}</td><td>${U.fcfa(p.amount || 0)}</td><td>${U.esc(p.method || '—')}</td><td>${U.esc(p.by || '—')}</td><td>${p.until ? U.esc(new Date(p.until).toLocaleDateString('fr-FR')) : '—'}</td></tr>`
+          ).join('');
+          return `<div class="card">
+          <h3>📜 Abonnement &amp; contrat ${badges[sub.state] || ''}</h3>
+          <p style="font-size:13px;color:var(--muted)">
+            ${sub.state === 'expire'
+              ? `Abonnement expiré. Vos données restent consultables, mais la saisie de nouveaux enregistrements est bloquée. Signez le contrat d'un an et procédez au paiement pour réactiver.`
+              : sub.trial
+                ? `Période d'essai gratuite de 2 mois, jusqu'au <b>${dateFr}</b>. Au-delà, signez le contrat annuel pour continuer la saisie.`
+                : `Abonnement actif jusqu'au <b>${dateFr}</b>. Un rappel s'affichera 30 jours avant l'échéance.`}
+          </p>
+          <div class="form-actions">
+            <button class="btn" id="btn-sub-contract">📜 ${sub.contract && sub.state !== 'expire' ? 'Voir / renouveler le contrat' : 'Signer le contrat & payer'}</button>
+          </div>
+          ${hist ? `<div class="table-wrap" style="box-shadow:none;margin-top:8px"><table>
+            <thead><tr><th>Date</th><th>Montant</th><th>Mode</th><th>Signataire</th><th>Valable jusqu'au</th></tr></thead>
+            <tbody>${hist}</tbody></table></div>` : ''}
+        </div>`;
+        })()}
+
         <div class="card">
           <h3>📱 Application</h3>
           <p style="font-size:13px;color:var(--muted)">
@@ -145,6 +178,9 @@
         DB.save();
         U.toast('Périodes enregistrées', 'success');
       });
+
+      const subBtn = view.querySelector('#btn-sub-contract');
+      if (subBtn) subBtn.onclick = () => App.contractModal(DB.activeSchoolId());
 
       function userForm(u) {
         const me = App.currentUser();
@@ -187,6 +223,7 @@
         box.querySelector('[data-cancel]').onclick = U.closeModal;
         box.querySelector('form').addEventListener('submit', (e) => {
           e.preventDefault();
+          if (!u && !U.guardWrite()) return;
           const fd = new FormData(e.target);
           const data = Object.fromEntries(fd.entries());
           const schoolIds = fd.getAll('school');

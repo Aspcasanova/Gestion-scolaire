@@ -59,6 +59,7 @@
     box.querySelector('[data-cancel]').onclick = U.closeModal;
     box.querySelector('form').addEventListener('submit', (e) => {
       e.preventDefault();
+      if (!U.guardWrite()) return;
       const data = Object.fromEntries(new FormData(e.target).entries());
       data.amount = Number(data.amount);
       data.term = Number(data.term);
@@ -297,6 +298,7 @@
       box.querySelector('[data-cancel]').onclick = U.closeModal;
       box.querySelector('form').addEventListener('submit', (e) => {
         e.preventDefault();
+        if (!U.guardWrite()) return;
         const data = Object.fromEntries(new FormData(e.target).entries());
         const db = DB.load();
         if (!db.expenses) db.expenses = [];

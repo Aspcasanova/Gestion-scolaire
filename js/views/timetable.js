@@ -26,6 +26,7 @@
     box.querySelector('[data-cancel]').onclick = U.closeModal;
     box.querySelector('form').addEventListener('submit', (e) => {
       e.preventDefault();
+      if (!U.guardWrite()) return;
       const data = Object.fromEntries(new FormData(e.target).entries());
       const db = DB.load();
       db.timetable.push({ id: DB.uid('tt'), classId, ...data });

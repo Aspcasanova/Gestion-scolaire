@@ -28,6 +28,7 @@
     box.querySelector('[data-cancel]').onclick = U.closeModal;
     box.querySelector('form').addEventListener('submit', (e) => {
       e.preventDefault();
+      if (!U.guardWrite()) return;
       const data = Object.fromEntries(new FormData(e.target).entries());
       data.amount = Number(data.amount);
       const record = {

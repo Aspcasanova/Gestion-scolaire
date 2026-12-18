@@ -232,6 +232,7 @@
     box.querySelector('[data-cancel]').onclick = U.closeModal;
     box.addEventListener('submit', (e) => {
       e.preventDefault();
+      if (!st && !U.guardWrite()) return;
       const fd = new FormData(box);
       const data = Object.fromEntries(fd.entries());
       const db = DB.load();

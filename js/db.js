@@ -150,10 +150,98 @@
   }
 
   /* ---------- Écoles ---------- */
+  /* ---------- Abonnement : essai 60 jours, contrat annuel renouvelable ----------
+     Après expiration, les données restent consultables mais la saisie de
+     nouveaux enregistrements est bloquée. Rappel affiché 30 jours avant. */
+  const TRIAL_DAYS = 60;
+  const DAY_MS = 86400000;
+
+  function ensureSub(s) {
+    if (!s.sub) {
+      s.sub = { trialStart: Date.now(), paidUntil: null, contract: null, payments: [] };
+      savePlatform();
+    }
+    return s.sub;
+  }
+
+  function subscription(schoolId) {
+    const id = schoolId || activeSchoolId();
+    const s = (loadPlatform().schools || []).find((x) => x.id === id);
+    if (!s) return null;
+    const sub = ensureSub(s);
+    const now = Date.now();
+    if (sub.paidUntil && now < sub.paidUntil) {
+      const daysLeft = Math.ceil((sub.paidUntil - now) / DAY_MS);
+      return {
+        state: daysLeft <= 30 ? 'actif-fin' : 'actif',
+        daysLeft, until: sub.paidUntil, trial: false,
+        contract: sub.contract || null, payments: sub.payments || []
+      };
+    }
+    const trialEnd = (sub.trialStart || now) + TRIAL_DAYS * DAY_MS;
+    if (now < trialEnd) {
+      const daysLeft = Math.ceil((trialEnd - now) / DAY_MS);
+      return {
+        state: daysLeft <= 30 ? 'essai-fin' : 'essai',
+        daysLeft, until: trialEnd, trial: true,
+        contract: sub.contract || null, payments: sub.payments || []
+      };
+    }
+    return {
+      state: 'expire', daysLeft: 0, until: sub.paidUntil || trialEnd,
+      trial: true, contract: sub.contract || null, payments: sub.payments || []
+    };
+  }
+
+  function canWrite(schoolId) {
+    const sub = subscription(schoolId);
+    return !sub || sub.state !== 'expire';
+  }
+
+  function signContract(schoolId, info) {
+    const s = (loadPlatform().schools || []).find((x) => x.id === schoolId);
+    if (!s) throw new Error('Établissement introuvable');
+    const sub = ensureSub(s);
+    const now = Date.now();
+    const base = sub.paidUntil && sub.paidUntil > now ? sub.paidUntil : now;
+    sub.paidUntil = base + 365 * DAY_MS;
+    sub.contract = {
+      signedAt: now, name: String(info.name || ''),
+      method: String(info.method || ''), amount: Number(info.amount) || 0,
+      reference: String(info.reference || ''), term: '1 an'
+    };
+    sub.payments = sub.payments || [];
+    sub.payments.unshift({
+      at: now, amount: sub.contract.amount, method: sub.contract.method,
+      reference: sub.contract.reference, until: sub.paidUntil, by: sub.contract.name
+    });
+    savePlatform();
+    audit('Contrat signé', `Abonnement actif jusqu'au ${new Date(sub.paidUntil).toLocaleDateString('fr-FR')} — ${info.name}`);
+    return sub;
+  }
+
+  /* Accordé à distance par le super-utilisateur (console) : months > 0 active
+     ou prolonge ; months = 0 retire l'accès payant (retour essai/expiré). */
+  function grantSubscription(schoolId, months) {
+    const s = (loadPlatform().schools || []).find((x) => x.id === schoolId);
+    if (!s) return;
+    const sub = ensureSub(s);
+    const now = Date.now();
+    if (Number(months) > 0) {
+      const base = sub.paidUntil && sub.paidUntil > now ? sub.paidUntil : now;
+      sub.paidUntil = base + Number(months) * 30 * DAY_MS;
+      audit('Abonnement accordé', `Accès accordé ${months} mois par le super-utilisateur (jusqu'au ${new Date(sub.paidUntil).toLocaleDateString('fr-FR')})`);
+    } else {
+      sub.paidUntil = null;
+      audit('Abonnement retiré', 'Accès payant retiré par le super-utilisateur');
+    }
+    savePlatform();
+  }
+
   function createSchool(opts) {
     const p = loadPlatform();
     const id = newSchoolId();
-    p.schools.push({ id, status: 'active' });
+    p.schools.push({ id, status: 'active', sub: { trialStart: Date.now(), paidUntil: null, contract: null, payments: [] } });
     const data = emptySchoolData();
     data.settings = Object.assign(defaultSettings(opts.name), {
       motto: opts.motto || data.settings.motto,
@@ -415,7 +503,9 @@
 
   window.DB = {
     ROLES, load, save, replace, loadSchool, savePlatform, platform: loadPlatform,
+    activeSchoolId,
     createSchool, setSchoolStatus, revokeSchoolAccess, deleteSchool, schools, allowedSchools, setActiveSchool,
+    subscription, canWrite, signContract, grantSubscription,
     users, createUser, activateUser, audit, auditLogs, getSession, setSession,
     nextStudentMatricule, nextReceiptNo, nextSalaryReceiptNo, uid,
     reset: () => {

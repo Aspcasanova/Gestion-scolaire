@@ -29,6 +29,7 @@
     box.querySelector('[data-cancel]').onclick = U.closeModal;
     box.querySelector('form').addEventListener('submit', (e) => {
       e.preventDefault();
+      if (!c && !U.guardWrite()) return;
       const data = Object.fromEntries(new FormData(e.target).entries());
       data.fee = Number(data.fee) || 0;
       const db = DB.load();
@@ -57,6 +58,7 @@
     box.querySelector('[data-cancel]').onclick = U.closeModal;
     box.querySelector('form').addEventListener('submit', (e) => {
       e.preventDefault();
+      if (!s && !U.guardWrite()) return;
       const data = Object.fromEntries(new FormData(e.target).entries());
       data.coefficient = Number(data.coefficient) || 1;
       const db = DB.load();

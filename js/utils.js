@@ -261,6 +261,17 @@
     return true;
   }
 
+  /* Abonnement expiré : les données restent consultables, mais toute nouvelle
+     saisie est refusée. À appeler en début de chaque handler de création. */
+  function guardWrite() {
+    const sub = DB.subscription();
+    if (sub && sub.state === 'expire') {
+      U.toast('Abonnement expiré — consultation seule. Renouvelez (Paramètres ou bannière) pour reprendre la saisie.', 'error');
+      return false;
+    }
+    return true;
+  }
+
   /* ---------- Code-barres Code 39 (SVG, sans dépendance) ---------- */
   const CODE39 = {
     '0': '000110100', '1': '100100001', '2': '001100001', '3': '101100000',
@@ -494,6 +505,6 @@
     expectedForStudent, paidForStudent, monthKey, barcode39, attendanceInPeriod,
     conductFor, termPeriod, receiptsTotal, salariesTotal, expensesTotal, treasuryBalance,
     staffById, allStaff, allowedClasses, parseCSV, pickField, parseDateFR,
-    normKey, csvEscape, downloadFile, paymentReminder, openWhatsApp, audit
+    normKey, csvEscape, downloadFile, paymentReminder, openWhatsApp, guardWrite, audit
   };
 })();

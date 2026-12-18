@@ -88,6 +88,7 @@
       const saveBtn = view.querySelector('#btn-save-att');
       if (saveBtn) {
         saveBtn.onclick = () => {
+          if (!U.guardWrite()) return;
           const db = DB.load();
           view.querySelectorAll('.seg button.on-present, .seg button.on-absent, .seg button.on-retard').forEach((b) => {
             const sid = b.dataset.student;

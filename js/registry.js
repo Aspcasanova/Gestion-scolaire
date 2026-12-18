@@ -8,8 +8,9 @@
 
   const API = '/api/registry';
   const HEARTBEAT_MS = 60000;
-  const APP_VERSION = 'v31';
+  const APP_VERSION = 'v32';
   const UPDATE_KEY = 'gs_update_flag';
+  const SUB_KEY = 'gs_sub_flag';
 
   function instanceId() {
     const p = DB.platform();
@@ -64,6 +65,7 @@
     try {
       const d = DB.load();
       const promoteurs = DB.users().filter((u) => u.role === 'promoteur').map((u) => u.name).join(', ');
+      const sub = DB.subscription();
       const res = await fetch(API, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -76,7 +78,9 @@
           teachers: d.teachers.length + d.staff.length,
           classes: d.classes.length,
           version: APP_VERSION,
-          cloudKey: (DB.platform().cloud && DB.platform().cloud.key) || ''
+          cloudKey: (DB.platform().cloud && DB.platform().cloud.key) || '',
+          subState: sub ? sub.state : '',
+          subUntil: sub && sub.until ? new Date(sub.until).toISOString() : ''
         })
       });
       const out = await res.json().catch(() => ({}));
@@ -85,6 +89,18 @@
       if (out.updateFlag && out.updateFlag !== localStorage.getItem(UPDATE_KEY)) {
         localStorage.setItem(UPDATE_KEY, out.updateFlag);
         forceReload();
+      }
+      if (out.subFlag) {
+        try {
+          const f = typeof out.subFlag === 'string' ? JSON.parse(out.subFlag) : out.subFlag;
+          if (f && f.t && String(f.t) !== localStorage.getItem(SUB_KEY)) {
+            localStorage.setItem(SUB_KEY, String(f.t));
+            DB.grantSubscription(DB.activeSchoolId(), Number(f.months) || 0);
+            U.toast(Number(f.months) > 0
+              ? 'Abonnement accordé par le super-utilisateur'
+              : 'Abonnement retiré par le super-utilisateur', Number(f.months) > 0 ? 'success' : 'error');
+          }
+        } catch (e) { /* drapeau invalide : ignoré */ }
       }
     } catch (e) { /* silencieux : pas de connexion, on réessaie plus tard */ }
   }

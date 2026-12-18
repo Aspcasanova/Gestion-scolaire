@@ -32,6 +32,7 @@
     box.querySelector('[data-cancel]').onclick = U.closeModal;
     box.querySelector('form').addEventListener('submit', (e) => {
       e.preventDefault();
+      if (!p && !U.guardWrite()) return;
       const data = Object.fromEntries(new FormData(e.target).entries());
       if (data.salary) data.salary = Number(data.salary);
       const db = DB.load();

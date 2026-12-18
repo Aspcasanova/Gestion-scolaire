@@ -98,3 +98,16 @@ Chaque application installée se déclare automatiquement et bat un **heartbeat 
 3. Ouvrez `https://kalanko.com/#/super` (lien « 🛰️ Console Super » sur l'écran de connexion), collez la clé : elle reste dans l'onglet uniquement.
 
 > À savoir : « temps réel » = heartbeat toutes les 60 s et console rafraîchie toutes les 30 s (pas de flux instantané) ; une école hors ligne n'apparaît comme active qu'à sa reconnexion. Le registre conserve aussi la clé de sauvegarde cloud de chaque école, ce qui vous permettra de l'aider à distance (restauration) si elle vous la confie.
+
+## 📜 Abonnement — essai 2 mois, contrat annuel renouvelable
+
+Chaque école teste la plateforme **gratuitement pendant 2 mois** (dès sa création). Ensuite :
+
+### Côté promoteur
+- **Bannière de rappel** sur son interface dès **30 jours avant la fin** (essai ou abonnement).
+- **Signature du contrat numérique** : bouton « 📜 Contrat & paiement » (bannière ou Paramètres → Abonnement) — contrat d'un an renouvelable, signature par nom complet, case d'acceptation, mode de paiement (Orange Money, Moov, espèces, virement), montant et référence. L'historique des paiements d'abonnement est conservé.
+- **Après expiration : les données restent consultables** (élèves, notes, paiements, bulletins, exports…) mais la **saisie de nouveaux enregistrements est bloquée** (élèves, enseignants, notes, présences, encaissements, salaires, dépenses, emploi du temps, utilisateurs). Un message l'invite à renouveler.
+
+### Côté super-utilisateur (console `#/super`)
+- Nouvelle colonne **Abonnement** : essai (jours restants), actif (jusqu'au…), expiré.
+- Bouton **💳** par école : **Activer / Renouveler 12 mois**, **Accorder 3 mois**, ou **Retirer l'accès payant** — appliqué sur l'application de l'école à son prochain contact (60 s max, en ligne).

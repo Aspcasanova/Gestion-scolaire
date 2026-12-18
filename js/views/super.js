@@ -194,6 +194,49 @@
     U.openModal('Message à distance', box);
   }
 
+  function subBadge(r) {
+    const until = r.sub_until ? new Date(r.sub_until).toLocaleDateString('fr-FR') : '';
+    if (r.sub_state === 'expire') return '<span class="badge danger">Expiré</span>';
+    if (r.sub_state === 'actif') return `<span class="badge ok">Actif${until ? ' → ' + until : ''}</span>`;
+    if (r.sub_state === 'actif-fin') return `<span class="badge warn">Expire${until ? ' le ' + until : ''}</span>`;
+    if (r.sub_state === 'essai') return '<span class="badge muted">Essai</span>';
+    if (r.sub_state === 'essai-fin') {
+      const days = r.sub_until ? Math.max(0, Math.ceil((new Date(r.sub_until).getTime() - Date.now()) / 86400000)) : '?';
+      return `<span class="badge warn">Essai — ${days} j</span>`;
+    }
+    return '<span class="badge muted">—</span>';
+  }
+
+  function subModal(view, instanceId) {
+    const box = U.el(`<div>
+      <p style="font-size:13px;color:var(--muted)">
+        Accordez, renouvelez ou retirez l'accès payant de cette école. L'application appliquera
+        la décision à son prochain heartbeat (60 s maximum). En cas d'expiration, les données de
+        l'école restent consultables mais la saisie est bloquée.</p>
+      <div class="form-actions">
+        <button class="btn" data-grant>✅ Activer / Renouveler 12 mois</button>
+        <button class="btn secondary" data-grant3>🎁 Accorder 3 mois</button>
+      </div>
+      <div class="form-actions">
+        <button class="btn danger" data-revoke>🔒 Retirer l'accès payant</button>
+      </div></div>`);
+    box.querySelector('[data-grant]').onclick = async () => {
+      try { await action(instanceId, 'subscription', { months: 12 }); U.closeModal(); U.toast('Accès accordé 12 mois (effectif au prochain contact)', 'success'); loadList(view); }
+      catch (e) { U.toast(e.message, 'error'); }
+    };
+    box.querySelector('[data-grant3]').onclick = async () => {
+      try { await action(instanceId, 'subscription', { months: 3 }); U.closeModal(); U.toast('Accès accordé 3 mois', 'success'); loadList(view); }
+      catch (e) { U.toast(e.message, 'error'); }
+    };
+    box.querySelector('[data-revoke]').onclick = () => {
+      U.confirmDialog("Retirer l'accès payant de cette école ? (retour au statut essai/expiré, données conservées)", async () => {
+        try { await action(instanceId, 'subscription', { revoke: 1 }); U.closeModal(); U.toast('Accès payant retiré', 'success'); loadList(view); }
+        catch (e) { U.toast(e.message, 'error'); }
+      });
+    };
+    U.openModal("💳 Abonnement de l'école", box);
+  }
+
   async function loadList(view, silent) {
     const list = view.querySelector('#super-list');
     if (!list) return;
@@ -208,7 +251,7 @@
         return;
       }
       list.innerHTML = `<div class="table-wrap"><table>
-        <thead><tr><th>École</th><th>Promoteur</th><th>Contact</th><th>Effectifs</th><th>Version</th><th>Dernier contact</th><th>Statut</th><th></th></tr></thead>
+        <thead><tr><th>École</th><th>Promoteur</th><th>Contact</th><th>Abonnement</th><th>Effectifs</th><th>Version</th><th>Dernier contact</th><th>Statut</th><th></th></tr></thead>
         <tbody>${rows.map((r) => {
           const online = r.last_seen && (Date.now() - new Date(r.last_seen).getTime()) < 5 * 60000;
           const flags = [
@@ -221,6 +264,7 @@
             <td><b>${U.esc(r.school_name || 'École')}</b> ${cloud}<br><span style="font-size:11px;color:var(--muted)">${U.esc(r.instance_id)}</span></td>
             <td>${U.esc(r.promoteur || '—')}</td>
             <td>${U.esc(r.phone || '—')}</td>
+            <td>${subBadge(r)}</td>
             <td>${r.students} él. · ${r.teachers} pers. · ${r.classes} cl.</td>
             <td><span class="badge ${r.version === U.Remote.APP_VERSION ? 'ok' : 'warn'}">${U.esc(r.version || '?')}</span></td>
             <td>${U.esc(since(r.last_seen))}</td>
@@ -229,6 +273,7 @@
               <button class="btn small secondary" data-msg="${r.instance_id}" title="Message">📢</button>
               <button class="btn small ${r.maintenance ? 'gold' : 'danger'}" data-maint="${r.instance_id}" data-on="${r.maintenance ? 0 : 1}" title="${r.maintenance ? 'Désactiver la maintenance' : 'Mode maintenance'}">🛠️</button>
               <button class="btn small secondary" data-update="${r.instance_id}" title="Forcer la mise à jour">⬆️</button>
+              <button class="btn small secondary" data-sub="${r.instance_id}" title="Abonnement">💳</button>
               <button class="btn small danger" data-del="${r.instance_id}" title="Retirer du registre">🗑️</button>
             </div></td>
           </tr>`;
@@ -253,6 +298,7 @@
           });
         };
       });
+      list.querySelectorAll('[data-sub]').forEach((b) => { b.onclick = () => subModal(view, b.dataset.sub); });
       list.querySelectorAll('[data-del]').forEach((b) => {
         b.onclick = () => {
           U.confirmDialog('Retirer cette installation du registre ? (données de l\'école intactes)', async () => {

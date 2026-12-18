@@ -268,6 +268,89 @@
   }
 
   /* ---------- Layout ---------- */
+  /* ---------- Abonnement : contrat numérique annuel & rappels ---------- */
+  function subBannerHTML(sub) {
+    if (!sub) return '';
+    const dateFr = new Date(sub.until).toLocaleDateString('fr-FR');
+    if (sub.state === 'essai-fin') {
+      return `<div style="background:#b45309;color:#fff;padding:10px 16px;font-size:13.5px;font-weight:600;display:flex;gap:12px;align-items:center;justify-content:center;flex-wrap:wrap">
+        ⏳ Période d'essai : ${sub.daysLeft} jour(s) restants (jusqu'au ${dateFr}). Signez le contrat annuel pour continuer sereinement.
+        <button class="btn small" id="btn-sub-manage">📜 Contrat &amp; paiement</button></div>`;
+    }
+    if (sub.state === 'actif-fin') {
+      return `<div style="background:#b45309;color:#fff;padding:10px 16px;font-size:13.5px;font-weight:600;display:flex;gap:12px;align-items:center;justify-content:center;flex-wrap:wrap">
+        🔔 Rappel : votre abonnement expire dans ${sub.daysLeft} jour(s) (le ${dateFr}). Renouvelez pour éviter le blocage de la saisie.
+        <button class="btn small" id="btn-sub-manage">📜 Renouveler</button></div>`;
+    }
+    if (sub.state === 'expire') {
+      return `<div style="background:#b91c1c;color:#fff;padding:10px 16px;font-size:13.5px;font-weight:600;display:flex;gap:12px;align-items:center;justify-content:center;flex-wrap:wrap">
+        🔒 Abonnement expiré — vos données restent consultables, mais la saisie de nouveaux enregistrements est bloquée.
+        <button class="btn small" id="btn-sub-manage">📜 Contrat &amp; paiement</button></div>`;
+    }
+    return '';
+  }
+
+  function contractModal(schoolId) {
+    const sub = DB.subscription(schoolId) || {};
+    const renew = !!(sub.contract && sub.paidUntil && Date.now() < sub.paidUntil);
+    const dateFr = new Date(sub.until || Date.now()).toLocaleDateString('fr-FR');
+    const box = U.el(`<div>
+      <p style="font-size:13px;color:var(--muted);margin-top:0">
+        ${U.esc(schoolName(schoolId))} — ${renew
+          ? `abonnement actif jusqu'au ${dateFr}`
+          : (sub.trial ? "période d'essai" : 'abonnement expiré')}.</p>
+      <div style="border:1px solid var(--border);border-radius:8px;padding:12px;font-size:12.5px;max-height:180px;overflow:auto;background:var(--bg,#fafafa)">
+        <b>Contrat de licence Kalanko Écoles — durée 1 an, renouvelable</b><br><br>
+        1. Le promoteur de l'établissement précité bénéficie de l'accès complet à la plateforme
+        Kalanko Écoles pour une durée de douze (12) mois à compter du paiement.<br>
+        2. L'abonnement est renouvelable par tacite Reconnaissance sur simple nouveau paiement ;
+        chaque renouvellement ouvre une nouvelle période de douze (12) mois.<br>
+        3. En cas d'expiration, les données de l'établissement restent consultables et exportables,
+        mais la saisie de nouveaux enregistrements est suspendue jusqu'au renouvellement.<br>
+        4. Le super-utilisateur de la plateforme Kalanko peut accorder, prolonger ou retirer
+        un accès à distance.<br>
+        5. Les données appartiennent à l'établissement ; Kalanko n'en fait aucun autre usage
+        que la sauvegarde technique.<br><br>
+        Fait à Bamako, le ${new Date().toLocaleDateString('fr-FR')}.
+      </div>
+      <form style="margin-top:12px">
+        <div class="field" style="margin-bottom:10px">
+          <label>Nom complet du signataire (signature numérique)</label>
+          <input name="name" required placeholder="Ex. Moussa Traoré">
+        </div>
+        <div class="form-grid">
+          ${U.fieldHTML('Mode de paiement', `<select name="method">
+            <option>Orange Money</option><option>Moov Money</option>
+            <option>Espèces</option><option>Virement bancaire</option></select>`)}
+          ${U.fieldHTML('Montant (FCFA / an)', `<input name="amount" type="number" min="0" step="500" value="150000">`)}
+        </div>
+        ${U.fieldHTML('Référence de la transaction (optionnel)', `<input name="reference" placeholder="N° de transaction, bordereau…">`)}
+        <label style="display:flex;gap:8px;align-items:flex-start;font-size:12.5px;margin:10px 0">
+          <input type="checkbox" name="consent" required style="margin-top:2px">
+          <span>Je reconnais avoir lu et accepté les clauses du contrat ci-dessus et procède au paiement de l'abonnement annuel.</span>
+        </label>
+        <div class="form-actions">
+          <button class="btn" type="submit">${renew ? '🔄 Renouveler 12 mois' : '✍️ Signer &amp; activer 12 mois'}</button>
+          <button class="btn secondary" type="button" data-cancel>Annuler</button>
+        </div>
+      </form></div>`);
+    box.querySelector('[data-cancel]').onclick = U.closeModal;
+    box.querySelector('form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const data = Object.fromEntries(new FormData(e.target).entries());
+      try {
+        const out = DB.signContract(schoolId, {
+          name: String(data.name || '').trim(),
+          method: data.method, amount: Number(data.amount), reference: String(data.reference || '').trim()
+        });
+        U.closeModal();
+        U.toast(`Contrat signé — abonnement actif jusqu'au ${new Date(out.paidUntil).toLocaleDateString('fr-FR')}`, 'success');
+        if (currentUser()) renderApp();
+      } catch (err) { U.toast(err.message, 'error'); }
+    });
+    U.openModal("📜 Contrat d'abonnement Kalanko Écoles", box);
+  }
+
   function renderApp() {
     const d = DB.load();
     const user = currentUser();
@@ -304,6 +387,7 @@
         <span class="user-chip">${U.esc(user.name)} · ${ROLE_LABELS[user.role] || user.role}</span>
         <button class="icon-btn" id="btn-logout" title="Déconnexion">⏻</button>
       </header>
+      ${user.role === 'promoteur' ? subBannerHTML(DB.subscription(user.activeSchoolId)) : ''}
       <div class="app-shell">
         <nav class="sidebar">
           <div class="school-badge">📅 Année scolaire ${U.esc(d.settings.year)}</div>
@@ -318,6 +402,8 @@
     wrap.querySelector('#btn-logout').addEventListener('click', () => {
       U.confirmDialog('Voulez-vous vous déconnecter ?', logout);
     });
+    const subBtn = wrap.querySelector('#btn-sub-manage');
+    if (subBtn) subBtn.onclick = () => contractModal(user.activeSchoolId);
     wrap.querySelectorAll('[data-route]').forEach((b) => {
       b.addEventListener('click', () => { location.hash = '#/' + b.dataset.route; });
     });
@@ -395,5 +481,5 @@
     setTimeout(() => banner.remove(), 15000);
   });
 
-  window.App = { renderLogin, renderApp, navigate, refresh, logout, currentUser, ROUTES, ROLE_LABELS, allowedSchools, schoolName, ALL, FINANCE, DIRECTION };
+  window.App = { renderLogin, renderApp, navigate, refresh, logout, currentUser, ROUTES, ROLE_LABELS, allowedSchools, schoolName, ALL, FINANCE, DIRECTION, contractModal };
 })();
