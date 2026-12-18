@@ -4,7 +4,7 @@
 
   window.Views = window.Views || {};
 
-  const CSV_HEADERS = ['Matricule', 'Prénom', 'Nom', 'Sexe', 'Date de naissance', 'Classe', 'Nom du tuteur', 'Lien de parenté', 'Téléphone', 'Adresse', 'Statut'];
+  const CSV_HEADERS = ['Matricule', 'Prénom', 'Nom', 'Sexe', 'Date de naissance', 'Classe', 'Nom du tuteur', 'Lien de parenté', 'Téléphone', 'Adresse', 'Statut', 'Prise en charge', 'Motif'];
 
   function toCSV(rows) {
     return '\uFEFF' + rows.map((r) => r.map(U.csvEscape).join(';')).join('\r\n');
@@ -17,7 +17,8 @@
       rows.push([
         s.matricule, s.firstName, s.lastName, s.sex, s.birthDate,
         (U.classById(s.classId) || {}).name || '',
-        s.guardianName || '', s.guardian || '', s.phone || '', s.address || '', s.status || 'actif'
+        s.guardianName || '', s.guardian || '', s.phone || '', s.address || '', s.status || 'actif',
+        U.aidLabel(s), (s.aid && s.aid.note) || ''
       ]);
     });
     U.downloadFile(`eleves-${U.esc((d.settings.schoolName || 'ecole').replace(/[^a-zA-Z0-9]+/g, '-').toLowerCase())}-${U.todayISO()}.csv`, toCSV(rows), 'text/csv;charset=utf-8');
@@ -200,7 +201,8 @@
 
   function studentForm(st, onDone) {
     const d = DB.load();
-    const box = U.el(`<div>
+    /* Balise <form> obligatoire : FormData et l'événement submit exigent un vrai formulaire. */
+    const box = U.el(`<form>
       <div class="form-grid">
         ${U.fieldHTML('Matricule', st ? `<input name="matricule" value="${U.esc(st.matricule)}" readonly>` : `<input name="matricule" value="${U.esc(DB.nextStudentMatricule())}" readonly>`)}
         ${U.fieldHTML('Prénom *', `<input name="firstName" required value="${U.esc(st && st.firstName)}">`)}
@@ -218,6 +220,16 @@
           </select>`)}
         ${U.fieldHTML('Téléphone tuteur', `<input name="phone" type="tel" placeholder="+223 …" value="${U.esc(st && st.phone)}">`)}
         ${U.fieldHTML('Adresse / quartier', `<input name="address" value="${U.esc(st && st.address)}">`)}
+        ${U.fieldHTML('Prise en charge', `<select name="aidType" id="sel-aid">
+            <option value="aucune" ${!st || !st.aid || st.aid.type === 'aucune' ? 'selected' : ''}>Aucune</option>
+            <option value="totale" ${st && st.aid && st.aid.type === 'totale' ? 'selected' : ''}>Bourse totale (exonéré)</option>
+            <option value="partielle" ${st && st.aid && st.aid.type === 'partielle' ? 'selected' : ''}>Bourse partielle</option>
+          </select>`)}
+        <div id="aid-fields" style="display:${st && st.aid && st.aid.type === 'partielle' ? 'contents' : 'none'}">
+          ${U.fieldHTML('Bourse — % couvert (prioritaire)', `<input name="aidPercent" type="number" min="0" max="100" step="5" value="${st && st.aid ? U.esc(st.aid.percent || '') : ''}" placeholder="50">`)}
+          ${U.fieldHTML('Bourse — ou montant fixe (FCFA)', `<input name="aidAmount" type="number" min="0" step="1000" value="${st && st.aid ? U.esc(st.aid.amount || '') : ''}" placeholder="25000">`)}
+        </div>
+        ${U.fieldHTML('Motif de la prise en charge', `<input name="aidNote" value="${U.esc(st && st.aid ? st.aid.note : '')}" placeholder="Bourse de l'État, fondation, mérite…">`)}
         ${U.fieldHTML('Statut', `<select name="status">
             <option value="actif" ${!st || st.status === 'actif' ? 'selected' : ''}>Actif</option>
             <option value="radié" ${st && st.status === 'radié' ? 'selected' : ''}>Radié</option>
@@ -227,21 +239,37 @@
         <button class="btn" type="submit">${st ? 'Enregistrer' : 'Inscrire l\'élève'}</button>
         <button class="btn secondary" type="button" data-cancel>Annuler</button>
       </div>
-    </div>`);
+    </form>`);
 
     box.querySelector('[data-cancel]').onclick = U.closeModal;
+    box.querySelector('#sel-aid').addEventListener('change', (e) => {
+      box.querySelector('#aid-fields').style.display = e.target.value === 'partielle' ? 'contents' : 'none';
+    });
     box.addEventListener('submit', (e) => {
       e.preventDefault();
       if (!st && !U.guardWrite()) return;
       const fd = new FormData(box);
       const data = Object.fromEntries(fd.entries());
+      const aidType = data.aidType || 'aucune';
+      const aid = aidType === 'aucune' ? null : {
+        type: aidType,
+        percent: aidType === 'partielle' ? (Number(data.aidPercent) || 0) : 0,
+        amount: aidType === 'partielle' ? (Number(data.aidAmount) || 0) : 0,
+        note: (data.aidNote || '').trim()
+      };
+      if (aidType === 'partielle' && !aid.percent && !aid.amount) {
+        U.toast('Bourse partielle : indiquez un pourcentage ou un montant', 'error');
+        return;
+      }
+      delete data.aidType; delete data.aidPercent; delete data.aidAmount; delete data.aidNote;
       const db = DB.load();
       if (st) {
         Object.assign(st, data);
+        st.aid = aid;
         U.toast('Élève mis à jour', 'success');
-        U.audit('Modification', `Élève ${data.firstName} ${data.lastName} mis à jour`);
+        U.audit('Modification', `Élève ${data.firstName} ${data.lastName} mis à jour${aid ? ` — prise en charge : ${U.aidLabel(st)}` : ''}`);
       } else {
-        db.students.push({ id: DB.uid('st'), enrolledAt: U.todayISO(), ...data });
+        db.students.push({ id: DB.uid('st'), enrolledAt: U.todayISO(), aid, ...data });
         U.toast('Élève inscrit avec succès', 'success');
         U.audit('Création', `Inscription de ${data.firstName} ${data.lastName}`);
       }
@@ -257,8 +285,12 @@
     if (!st) return;
     const cls = U.classById(st.classId);
     const paid = U.paidForStudent(id);
-    const expected = U.expectedForStudent(st);
-    const balance = expected - paid;
+    const due = U.dueForStudent(st);
+    const balance = due - paid;
+    const sched = U.scheduleOfClass(st.classId);
+    const nt = U.nextTranche(st);
+    const aidInfo = U.aidForStudent(st);
+    const aidText = U.aidLabel(st);
     const report = U.termReport(id, 1);
 
     const box = U.el(`<div>
@@ -275,9 +307,11 @@
         <div>${U.fieldHTML('Téléphone', `<p>${U.esc(st.phone || '—')}</p>`)}
         ${U.fieldHTML('Adresse', `<p>${U.esc(st.address || '—')}</p>`)}</div>
       </div>
+      ${aidText ? `<p style="font-size:13px;margin:0 0 6px"><span class="badge warn">🎓 ${U.esc(aidText)}</span> ${st.aid && st.aid.note ? `— ${U.esc(st.aid.note)}` : ''} <span style="color:var(--muted)">(scolarité réduite de ${U.fcfa(aidInfo.reduction)})</span></p>` : ''}
+      ${sched.length ? `<p style="font-size:12.5px;color:var(--muted);margin:0 0 6px">📅 Échéancier : ${sched.length} tranche(s)${nt ? ` — prochaine : <b>${U.esc(nt.name)}</b> ${U.fcfa(nt.amount)} avant le ${U.fmtDate(nt.dueDate)}` : ' — toutes couvertes'}</p>` : ''}
       <div class="moyenne-box">
         <div class="m-item"><div class="v">${U.fcfa(paid)}</div><div class="l">Payé</div></div>
-        <div class="m-item"><div class="v" style="color:${balance > 0 ? 'var(--danger)' : 'var(--ok)'}">${U.fcfa(balance)}</div><div class="l">Reste à payer</div></div>
+        <div class="m-item"><div class="v" style="color:${balance > 0 ? 'var(--danger)' : 'var(--ok)'}">${U.fcfa(Math.max(0, balance))}</div><div class="l">Reste à payer</div></div>
         <div class="m-item"><div class="v">${report.moyenne !== null ? report.moyenne + '/20' : '—'}</div><div class="l">Moyenne T1</div></div>
       </div>
       <div class="form-actions">
@@ -343,14 +377,16 @@
           <thead><tr><th>Élève</th><th>Matricule</th><th>Classe</th><th>Tuteur</th><th>Téléphone</th><th>Solde</th><th>Statut</th><th></th></tr></thead>
           <tbody>
             ${list.map((s) => {
-              const balance = U.expectedForStudent(s) - U.paidForStudent(s.id);
+              const balance = U.dueForStudent(s) - U.paidForStudent(s.id);
+              const aidText = U.aidLabel(s);
+              const stt = U.paymentStatus(s);
               return `<tr data-id="${s.id}" style="cursor:pointer">
                 <td><span class="stud-cell"><span class="avatar">${U.esc(U.initials(s.firstName, s.lastName))}</span><b>${U.esc(U.studentName(s))}</b></span></td>
                 <td>${U.esc(s.matricule)}</td>
                 <td>${U.esc((U.classById(s.classId) || {}).name || '—')}</td>
-                <td>${U.esc(s.guardianName || '—')}</td>
+                <td>${U.esc(s.guardianName || '—')}${aidText ? ` <span class="badge warn" title="${U.esc(s.aid && s.aid.note || 'Prise en charge')}">🎓</span>` : ''}</td>
                 <td>${U.esc(s.phone || '—')}</td>
-                <td>${balance > 0 ? `<span class="badge danger">${U.fcfa(balance)}</span>` : `<span class="badge ok">À jour</span>`}</td>
+                <td>${U.dueForStudent(s) === 0 ? `<span class="badge ok">${aidText || 'À jour'}</span>` : (balance > 0 ? `<span class="badge ${stt.cls}">${U.fcfa(balance)}</span>` : `<span class="badge ok">À jour</span>`)}</td>
                 <td><span class="badge ${s.status === 'actif' ? 'ok' : 'muted'}">${U.esc(s.status)}</span></td>
                 <td><div class="actions-cell">
                   ${balance > 0 && s.phone ? `<button class="btn small secondary" data-remind="${s.id}" title="Relance WhatsApp du solde">📤</button>` : ''}

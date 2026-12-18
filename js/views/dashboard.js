@@ -14,10 +14,12 @@
       .filter((p) => U.monthKey(p.date) === month)
       .reduce((a, p) => a + (Number(p.amount) || 0), 0);
 
-    let expected = 0, paid = 0;
+    let expected = 0, paid = 0, lateCount = 0, lateAmount = 0;
     activeStudents.forEach((st) => {
-      expected += U.expectedForStudent(st);
+      expected += U.dueForStudent(st);
       paid += U.paidForStudent(st.id);
+      const ov = U.overdueForStudent(st);
+      if (ov > 0) { lateCount += 1; lateAmount += ov; }
     });
     const unpaid = Math.max(0, expected - paid);
     const recovery = expected ? Math.round((paid / expected) * 100) : 0;
@@ -136,6 +138,10 @@
         </div>
         <div style="background:var(--bg);border-radius:999px;height:14px;overflow:hidden">
           <div style="width:${Math.min(100, recovery)}%;height:100%;background:linear-gradient(90deg,var(--green),var(--gold));border-radius:999px;transition:width .6s"></div>
+        </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-top:12px">
+          <span style="font-size:13px;color:var(--muted)">📅 ${lateCount} élève(s) en retard sur une échéance, soit ${U.fcfa(lateAmount)}</span>
+          <button class="btn small" data-nav="paiements">💰 Voir les impayés & relancer</button>
         </div>
       </div>
 

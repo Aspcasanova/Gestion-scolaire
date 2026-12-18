@@ -229,6 +229,137 @@
       .reduce((a, p) => a + (Number(p.amount) || 0), 0);
   }
 
+  /* ---------- Bourses & échéanciers de paiement ---------- */
+  function scheduleOfClass(classId) {
+    const c = classById(classId);
+    const list = c && Array.isArray(c.schedule) ? c.schedule : [];
+    return list.slice().sort((a, b) => (a.dueDate || '9999-12-31').localeCompare(b.dueDate || '9999-12-31'));
+  }
+
+  /* Base de calcul complète de l'élève : échéancier s'il existe, sinon frais mensuels × 9. */
+  function fullDueBase(st) {
+    const sched = scheduleOfClass(st.classId).filter((t) => trancheApplies(t, st));
+    return sched.length ? sched.reduce((a, t) => a + (Number(t.amount) || 0), 0) : expectedForStudent(st);
+  }
+
+  /* Prise en charge (bourse) d'un élève : réduction appliquée au dû.
+     totale → tout couvert ; partielle → pourcentage ou montant fixe.
+     La réduction est ramenée à un taux appliqué à chaque tranche. */
+  function aidRate(st) {
+    const a = st && st.aid;
+    if (!a || !a.type || a.type === 'aucune') return 1;
+    if (a.type === 'totale') return 0;
+    if (a.type === 'partielle') {
+      const pct = Number(a.percent) || 0;
+      if (pct > 0) return Math.max(0, 1 - pct / 100);
+      const amt = Number(a.amount) || 0;
+      if (amt > 0) { const base = fullDueBase(st); return base ? Math.max(0, 1 - amt / base) : 1; }
+      return 1;
+    }
+    return 1;
+  }
+
+  function aidForStudent(st) {
+    const a = st && st.aid;
+    if (!a || !a.type || a.type === 'aucune') return { type: 'aucune', reduction: 0 };
+    const base = fullDueBase(st);
+    return { type: a.type, reduction: Math.round(base * (1 - aidRate(st))) };
+  }
+
+  function aidLabel(st) {
+    const a = st && st.aid;
+    if (!a || !a.type || a.type === 'aucune') return '';
+    if (a.type === 'totale') return 'Bourse totale';
+    if (a.type === 'partielle') {
+      const pct = Number(a.percent) || 0;
+      if (pct > 0) return `Bourse ${pct}%`;
+      const amt = Number(a.amount) || 0;
+      return amt ? `Bourse ${fcfa(amt)}` : 'Bourse partielle';
+    }
+    return '';
+  }
+
+  /* Une tranche s'applique à l'élève si elle est ouverte à tous (pas de date
+     de début) ou si l'élève était déjà inscrit à cette date (arrivée en cours
+     d'année : les tranches passées ne lui sont pas facturées). */
+  function trancheApplies(t, st) {
+    if (!t.fromDate) return true;
+    return Boolean(st.enrolledAt && st.enrolledAt <= t.fromDate) || Boolean(!st.enrolledAt);
+  }
+
+  /* Montant réellement dû par l'élève à la date asOf :
+     échéancier de la classe s'il existe (sinon frais mensuels × 9),
+     multiplié par le taux restant après bourse. */
+  function dueForStudent(st, asOf) {
+    const date = asOf || todayISO();
+    const rate = aidRate(st);
+    const sched = scheduleOfClass(st.classId);
+    if (!sched.length) return Math.round(expectedForStudent(st) * rate);
+    const base = sched.filter((t) => trancheApplies(t, st) && (t.dueDate || '9999-12-31') <= date)
+      .reduce((a, t) => a + (Number(t.amount) || 0), 0);
+    return Math.max(0, Math.round(base * rate));
+  }
+
+  /* Prochaine tranche non encore couverte par les paiements de l'élève. */
+  function nextTranche(st) {
+    const sched = scheduleOfClass(st.classId).filter((t) => trancheApplies(t, st));
+    if (!sched.length) return null;
+    const rate = aidRate(st);
+    const paid = paidForStudent(st.id);
+    let cumul = 0;
+    for (const t of sched) {
+      cumul += Number(t.amount) || 0;
+      if (Math.round(cumul * rate) > paid) return t;
+    }
+    return null;
+  }
+
+  /* Montant en retard : somme des tranches échues non couvertes, 0 si à jour. */
+  function overdueForStudent(st, asOf) {
+    const date = asOf || todayISO();
+    const sched = scheduleOfClass(st.classId);
+    const rate = aidRate(st);
+    if (!sched.length) {
+      const bal = Math.round(expectedForStudent(st) * rate) - paidForStudent(st.id);
+      return bal > 0 ? bal : 0;
+    }
+    const paid = paidForStudent(st.id);
+    let cumul = 0;
+    sched.filter((t) => trancheApplies(t, st)).forEach((t) => {
+      if ((t.dueDate || '9999-12-31') <= date) cumul += Number(t.amount) || 0;
+    });
+    const dueNow = Math.round(cumul * rate);
+    return dueNow > paid ? dueNow - paid : 0;
+  }
+
+  /* Nombre de jours de retard sur la première tranche non couverte (0 si à jour). */
+  function lateDays(st, asOf) {
+    const date = asOf || todayISO();
+    const sched = scheduleOfClass(st.classId).filter((t) => trancheApplies(t, st));
+    if (!sched.length) return 0;
+    const rate = aidRate(st);
+    const paid = paidForStudent(st.id);
+    let cumul = 0;
+    for (const t of sched) {
+      cumul += Number(t.amount) || 0;
+      if (Math.round(cumul * rate) > paid) {
+        if (t.dueDate && t.dueDate <= date) {
+          return Math.floor((new Date(date) - new Date(t.dueDate)) / 86400000);
+        }
+        return 0;
+      }
+    }
+    return 0;
+  }
+
+  /* Statut de paiement : 🟢 à jour / 🟠 en retard / 🔴 très en retard (échéance dépassée de plus de 30 jours). */
+  function paymentStatus(st, asOf) {
+    const overdue = overdueForStudent(st, asOf);
+    if (!overdue) return { cls: 'ok', label: 'À jour', overdue: 0 };
+    const days = lateDays(st, asOf);
+    return { cls: days > 30 ? 'danger' : 'warn', label: days > 30 ? 'Très en retard' : 'En retard', overdue };
+  }
+
   function monthKey(iso) { return (iso || '').slice(0, 7); }
 
   /* ---------- Journal d'audit ---------- */
@@ -241,16 +372,27 @@
     const st = studentById(studentId);
     if (!st) return null;
     const d = DB.load();
-    const expected = expectedForStudent(st);
+    const due = dueForStudent(st);
     const paid = paidForStudent(st.id);
-    const balance = Math.max(0, expected - paid);
+    const balance = Math.max(0, due - paid);
     const cls = classById(st.classId);
+    const nt = nextTranche(st);
+    const sched = scheduleOfClass(st.classId);
+    let lines = '';
+    if (nt) {
+      lines += `\n📅 Prochaine échéance : *${nt.name || 'Tranche'}* — ${fcfa(nt.amount)} avant le ${fmtDate(nt.dueDate)}\n`;
+    }
+    const overdue = overdueForStudent(st);
+    if (sched.length && overdue > 0) {
+      lines += `⚠️ Dont ${fcfa(overdue)} en retard sur une échéance déjà dépassée\n`;
+    }
     const msg = `🎓 *${d.settings.schoolName}*\n\n` +
       `Bonjour ${st.guardianName || 'Cher parent'},\n\n` +
       `Sauf erreur de notre part, la scolarité de *${studentName(st)}* (classe ${cls ? cls.name : '—'}) présente un solde impayé à ce jour.\n\n` +
-      `🧾 Montant : ${fcfa(expected)}\n✅ Déjà payé : ${fcfa(paid)}\n⚠️ Reste à payer : *${fcfa(balance)}*\n\n` +
-      `Nous vous prions de bien vouloir procéder au règlement. Merci de votre confiance !`;
-    return { balance, expected, paid, phone: st.phone || '', msg };
+      `🧾 Dû à ce jour : ${fcfa(due)}\n✅ Déjà payé : ${fcfa(paid)}\n⚠️ Reste à payer : *${fcfa(balance)}*\n` +
+      lines +
+      `\nNous vous prions de bien vouloir procéder au règlement. Merci de votre confiance !`;
+    return { balance, due, paid, phone: st.phone || '', msg };
   }
 
   function openWhatsApp(phone, msg) {
@@ -505,6 +647,7 @@
     expectedForStudent, paidForStudent, monthKey, barcode39, attendanceInPeriod,
     conductFor, termPeriod, receiptsTotal, salariesTotal, expensesTotal, treasuryBalance,
     staffById, allStaff, allowedClasses, parseCSV, pickField, parseDateFR,
-    normKey, csvEscape, downloadFile, paymentReminder, openWhatsApp, guardWrite, audit
+    normKey, csvEscape, downloadFile, paymentReminder, openWhatsApp, guardWrite, audit,
+    scheduleOfClass, aidForStudent, aidLabel, dueForStudent, nextTranche, overdueForStudent, paymentStatus, lateDays, aidRate, fullDueBase
   };
 })();

@@ -127,3 +127,13 @@ Chaque école teste la plateforme **gratuitement pendant 2 mois** (dès sa créa
 
 ### 🧹 Aucun compte de démonstration (v36)
 Les comptes et écoles de démonstration ont été **supprimés définitivement** (promoteur/promoteur123, directeur/directeur123, etc.). Une migration automatique unique purge ces comptes (tant qu'ils gardent leur mot de passe par défaut) et les écoles de démonstration à la première ouverture. L'écran de connexion propose désormais **deux boutons : « 📝 S'inscrire »** (formulaire d'inscription envoyé sur WhatsApp) **et « 🔑 Se connecter »**. Une installation vierge affiche un formulaire « ⚙️ Première installation » pour créer le compte propriétaire.
+
+### 📅 Échéanciers, bourses & recouvrement (v43)
+- **Échéancier par classe** : bouton « 📅 » dans Classes → découpage de la scolarité en **tranches nommées** (montant + date limite + date de début facultative : un élève inscrit après cette date ne paie pas la tranche). Sans échéancier, le dû reste « frais mensuels × 9 ».
+- **Suivi par élève** : section « Suivi des impayés » enrichie (dû à ce jour, prochaine échéance, statut 🟢 à jour / 🟠 en retard / 🔴 très en retard après 30 jours de dépassement).
+- **Bourses et prises en charge** : dans la fiche de chaque élève (aucune / totale / partielle en % ou montant fixe + motif) — le dû est automatiquement réduit, un boursier total n'est jamais « en retard ».
+- **Recouvrement WhatsApp** : relance individuelle et **relance groupée** avec détail des tranches et prochaine échéance ; **export CSV des impayés** pour le conseil d'administration.
+- **Tableau de bord** : compteur d'élèves en retard + montant, lien direct vers les impayés.
+- **Reçu enrichi** : cumul payé/reste + prochaine échéance imprimés sur chaque reçu. **Verrou anti-doublon** : confirmation obligatoire pour encaisser deux fois le même montant le même jour.
+- **Structure pédagogique malienne** : niveaux Fondamental 1 (1ᵉʳ–6ᵉ an), Fondamental 2 (7ᵉ–9ᵉ an), Secondaire (10ᵉ–12ᵉ an) + examen final (DEF / BAC) pré-rempli selon le niveau ; les anciens niveaux (Primaire, Collège, Lycée) restent acceptés.
+- **Correctif** : formulaire élève réparé (balise `<form>` manquante — l'enregistrement pouvait échouer silencieusement).

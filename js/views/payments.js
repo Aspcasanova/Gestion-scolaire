@@ -63,15 +63,25 @@
       const data = Object.fromEntries(new FormData(e.target).entries());
       data.amount = Number(data.amount);
       data.term = Number(data.term);
-      data.receiptNo = DB.nextReceiptNo();
       const db = DB.load();
-      db.payments.push({ id: DB.uid('p'), ...data });
-      DB.save();
-      U.toast(`Paiement de ${U.fcfa(data.amount)} encaissé (reçu ${data.receiptNo})`, 'success');
-      U.audit('Paiement', `Encaissement ${U.fcfa(data.amount)} (reçu ${data.receiptNo}) — ${U.studentName(U.studentById(data.studentId)) || 'élève inconnu'}`);
-      U.closeModal();
-      onDone();
-      printReceipt(db.payments[db.payments.length - 1].id, onDone);
+      /* Verrou anti-doublon : même élève, même date, même montant déjà encaissé */
+      const dup = db.payments.find((p) => p.studentId === data.studentId && p.date === data.date && Number(p.amount) === data.amount);
+      const doSave = () => {
+        data.receiptNo = DB.nextReceiptNo();
+        const db2 = DB.load();
+        db2.payments.push({ id: DB.uid('p'), ...data });
+        DB.save();
+        U.toast(`Paiement de ${U.fcfa(data.amount)} encaissé (reçu ${data.receiptNo})`, 'success');
+        U.audit('Paiement', `Encaissement ${U.fcfa(data.amount)} (reçu ${data.receiptNo}) — ${U.studentName(U.studentById(data.studentId)) || 'élève inconnu'}`);
+        U.closeModal();
+        onDone();
+        printReceipt(db2.payments[db2.payments.length - 1].id, onDone);
+      };
+      if (dup) {
+        U.confirmDialog(`⚠️ Un paiement identique (${U.fcfa(data.amount)} le ${U.fmtDate(data.date)}) existe déjà pour cet élève. S'agit-il d'un versement supplémentaire ? Confirmez pour encaisser quand même.`, doSave);
+        return;
+      }
+      doSave();
     });
     U.openModal('Encaisser un paiement', box);
   }
@@ -84,6 +94,10 @@
     const typeLabel = (PAY_TYPES.find(([v]) => v === p.type) || [null, p.type])[1];
 
     const view = document.getElementById('view');
+    const paidAll = U.paidForStudent(p.studentId);
+    const dueAll = st ? U.dueForStudent(st) : 0;
+    const restAll = Math.max(0, dueAll - paidAll);
+    const nt = st ? U.nextTranche(st) : null;
     view.innerHTML = `
       <div class="page-head no-print">
         <h2>Reçu ${U.esc(p.receiptNo)}</h2>
@@ -108,6 +122,8 @@
             <tr><td>Date</td><td>${U.fmtDate(p.date)}</td></tr>
             <tr><td>Mode</td><td>${U.esc(p.method || '—')}</td></tr>
             <tr><td><b>Montant payé</b></td><td><b style="font-size:16px">${U.fcfa(p.amount)}</b></td></tr>
+            <tr><td>Scolarité (cumul)</td><td>Payé : ${U.fcfa(paidAll)} — Reste : <b>${U.fcfa(restAll)}</b></td></tr>
+            ${nt ? `<tr><td>Prochaine échéance</td><td>${U.esc(nt.name)} : ${U.fcfa(nt.amount)} avant le ${U.fmtDate(nt.dueDate)}</td></tr>` : ''}
           </tbody>
         </table></div>
         ${p.note ? `<p style="margin-top:10px;font-size:12.5px;color:var(--muted)">${U.esc(p.note)}</p>` : ''}
@@ -138,7 +154,7 @@
       const total = shown.reduce((a, p) => a + (Number(p.amount) || 0), 0);
 
       let debtors = d.students.filter((s) => s.status !== 'radié')
-        .map((s) => ({ s, balance: U.expectedForStudent(s) - U.paidForStudent(s.id) }))
+        .map((s) => ({ s, due: U.dueForStudent(s), balance: U.dueForStudent(s) - U.paidForStudent(s.id), stt: U.paymentStatus(s), nt: U.nextTranche(s) }))
         .filter((r) => r.balance > 0)
         .sort((a, b) => b.balance - a.balance);
       if (classFilter) debtors = debtors.filter((r) => r.s.classId === classFilter);
@@ -191,18 +207,22 @@
         <div class="page-head" style="margin-top:26px">
           <h2>Suivi des impayés</h2>
           <div class="actions">
-            ${debtors.length ? '<button class="btn" id="btn-remind-all">📤 Relance groupée WhatsApp</button>' : ''}
+            ${debtors.length ? `<button class="btn secondary" id="btn-export-unpaid">⬇️ CSV</button>
+            <button class="btn" id="btn-remind-all">📤 Relance groupée WhatsApp</button>` : ''}
           </div>
         </div>
         ${debtors.length ? `
         <div class="table-wrap"><table>
-          <thead><tr><th>Élève</th><th>Classe</th><th>Téléphone tuteur</th><th>Solde dû</th><th>Relance</th></tr></thead>
+          <thead><tr><th>Élève</th><th>Classe</th><th>Téléphone tuteur</th><th>Dû à ce jour</th><th>Reste</th><th>Prochaine échéance</th><th>Statut</th><th>Relance</th></tr></thead>
           <tbody>
             ${debtors.map((r) => `<tr>
-              <td><b>${U.esc(U.studentName(r.s))}</b></td>
+              <td><b>${U.esc(U.studentName(r.s))}</b>${U.aidLabel(r.s) ? ` <span class="badge warn" title="Prise en charge">🎓</span>` : ''}</td>
               <td>${U.esc((U.classById(r.s.classId) || {}).name || '—')}</td>
               <td>${U.esc(r.s.phone || '—')}</td>
+              <td>${U.fcfa(r.due)}</td>
               <td><span class="badge danger">${U.fcfa(r.balance)}</span></td>
+              <td>${r.nt ? `<b>${U.esc(r.nt.name)}</b> ${U.fcfa(r.nt.amount)}<br><span style="font-size:12px;color:var(--muted)">avant le ${U.fmtDate(r.nt.dueDate)}</span>` : '—'}</td>
+              <td><span class="badge ${r.stt.cls}">${U.esc(r.stt.label)}</span></td>
               <td><button class="btn small" data-remind="${r.s.id}" ${r.s.phone ? '' : 'disabled title="Aucun téléphone tuteur"'}>📤 Relance</button></td>
             </tr>`).join('')}
           </tbody>
@@ -272,6 +292,26 @@
       const remindAll = view.querySelector('#btn-remind-all');
       if (remindAll) remindAll.onclick = () => remindAllModal();
 
+      const expUnpaid = view.querySelector('#btn-export-unpaid');
+      if (expUnpaid) expUnpaid.onclick = () => {
+        const d2 = DB.load();
+        const rows = [['Élève', 'Matricule', 'Classe', 'Tuteur', 'Téléphone', 'Dû à ce jour', 'Payé', 'Reste', 'Prochaine échéance', 'Statut']];
+        d2.students.filter((s) => s.status !== 'radié')
+          .map((s) => ({ s, due: U.dueForStudent(s), paid: U.paidForStudent(s.id), nt: U.nextTranche(s), stt: U.paymentStatus(s) }))
+          .map((r) => ({ ...r, balance: r.due - r.paid }))
+          .filter((r) => r.balance > 0)
+          .sort((a, b) => b.balance - a.balance)
+          .forEach((r) => rows.push([
+            U.studentName(r.s), r.s.matricule || '', (U.classById(r.s.classId) || {}).name || '',
+            r.s.guardianName || '', r.s.phone || '', r.due, r.paid, r.balance,
+            r.nt ? `${r.nt.name} — ${r.nt.amount} F avant le ${r.nt.dueDate}` : '', r.stt.label
+          ]));
+        const csv = '\uFEFF' + rows.map((r) => r.map(U.csvEscape).join(';')).join('\r\n');
+        U.downloadFile(`impayes-${U.todayISO()}.csv`, csv, 'text/csv;charset=utf-8');
+        U.audit('Export', 'Export CSV des impayés');
+        U.toast('Export des impayés téléchargé', 'success');
+      };
+
       view.querySelectorAll('.filters select, .filters input').forEach((f) => {
         f.addEventListener('change', render);
       });
@@ -323,7 +363,7 @@
     function remindAllModal() {
       const d = DB.load();
       const debtors = d.students.filter((s) => s.status !== 'radié')
-        .map((s) => ({ s, balance: U.expectedForStudent(s) - U.paidForStudent(s.id) }))
+        .map((s) => ({ s, balance: U.dueForStudent(s) - U.paidForStudent(s.id) }))
         .filter((r) => r.balance > 0)
         .sort((a, b) => b.balance - a.balance);
       const box = U.el(`<div>
