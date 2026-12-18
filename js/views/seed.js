@@ -39,7 +39,7 @@
 
     d.subjects = []; d.teachers = []; d.classes = []; d.students = [];
     d.payments = []; d.timetable = []; d.grades = []; d.conduct = [];
-    d.attendance = []; d.salaries = [];
+    d.attendance = []; d.salaries = []; d.evals = []; d.expenses = []; d.staff = [];
     d.counters = { student: 0, receipt: 0, salary: 0 };
 
     /* Matières */
@@ -162,11 +162,100 @@
       });
     });
 
+    /* Personnel administratif */
+    [['Surveillant général', 'M', 90000], ['Comptable', 'F', 85000], ['Secrétaire', 'F', 70000],
+     ['Gardien', 'M', 50000], ['Agent d\'entretien', 'F', 45000]].forEach(([position, sex, sal]) => {
+      d.staff.push({
+        id: DB.uid('p'), firstName: sex === 'M' ? pick(FIRST_M) : pick(FIRST_F), lastName: pick(LAST),
+        position, phone: phone(), hiredAt: dateIn(2024, 9, 10), salary: sal
+      });
+    });
+
+    /* Évaluations (T1 : devoir + interro ; T2 : devoir) */
+    const evalId = {};
+    SUBJECTS.forEach((sub) => {
+      const sid = subId[sub];
+      const evD1 = DB.uid('ev'), evI1 = DB.uid('ev'), evD2 = DB.uid('ev');
+      d.evals.push({ id: evD1, subjectId: sid, term: 1, kind: 'devoir', label: 'Devoir 1' });
+      d.evals.push({ id: evI1, subjectId: sid, term: 1, kind: 'interro', label: 'Interrogation 1' });
+      d.evals.push({ id: evD2, subjectId: sid, term: 2, kind: 'devoir', label: 'Devoir 1' });
+      evalId[sid] = { d1: evD1, i1: evI1, d2: evD2 };
+    });
+
+    /* Notes : trimestre 1 complet (bulletins), trimestre 2 en cours */
+    d.students.forEach((st) => {
+      const ability = 8 + rnd() * 10;
+      SUBJECTS.forEach((sub) => {
+        const sid = subId[sub];
+        const note = () => Math.max(2, Math.min(20, Math.round((ability + (rnd() * 6 - 3)) * 2) / 2));
+        const ev = evalId[sid];
+        d.grades.push({ id: DB.uid('g'), studentId: st.id, subjectId: sid, term: 1, type: ev.d1, value: note() });
+        d.grades.push({ id: DB.uid('g'), studentId: st.id, subjectId: sid, term: 1, type: ev.i1, value: note() });
+        d.grades.push({ id: DB.uid('g'), studentId: st.id, subjectId: sid, term: 1, type: 'composition', value: note() });
+        if (rnd() < 0.6) d.grades.push({ id: DB.uid('g'), studentId: st.id, subjectId: sid, term: 2, type: ev.d2, value: note() });
+      });
+    });
+
+    /* Conduite (trimestre 1) */
+    d.students.forEach((st) => {
+      const v = int(11, 20);
+      d.conduct.push({
+        id: DB.uid('cd'), studentId: st.id, term: 1, value: v,
+        remark: v >= 17 ? 'Excellente conduite' : v >= 13 ? 'Bonne conduite' : pick(['Bavard en classe', 'Doit se corriger', 'Retards fréquents'])
+      });
+    });
+
+    /* Présences : 12 derniers jours d'école (lundi-vendredi) */
+    const days = [];
+    const cur = new Date();
+    while (days.length < 12) {
+      const dow = cur.getDay();
+      if (dow !== 0 && dow !== 6) days.push(cur.toISOString().slice(0, 10));
+      cur.setDate(cur.getDate() - 1);
+    }
+    days.forEach((date) => {
+      d.students.forEach((st) => {
+        const r = rnd();
+        const status = r < 0.86 ? 'present' : r < 0.94 ? 'absent' : 'retard';
+        d.attendance.push({ id: DB.uid('a'), date, classId: st.classId, studentId: st.id, status, justified: status === 'absent' && rnd() < 0.5 });
+      });
+    });
+
+    /* Salaires : novembre payé pour la majorité, quelques-uns restent dus */
+    const sess = DB.getSession();
+    const people = [
+      ...d.teachers.map((t) => ({ type: 'enseignant', id: t.id, name: `${t.lastName} ${t.firstName}`, position: t.specialty, salary: t.salary })),
+      ...d.staff.map((p) => ({ type: 'personnel', id: p.id, name: `${p.lastName} ${p.firstName}`, position: p.position, salary: p.salary }))
+    ];
+    people.forEach((person, idx) => {
+      if (idx % 7 === 3) return;
+      d.counters.salary += 1;
+      d.salaries.push({
+        id: DB.uid('sal'), receiptNo: 'S' + String(d.counters.salary).padStart(5, '0'),
+        personType: person.type, personId: person.id, personName: person.name, position: person.position,
+        month: '2026-11', amount: person.salary, date: '2026-11-28',
+        method: pick(['espèces', 'virement', 'Orange Money']), note: '',
+        paidBy: sess ? sess.username : 'direction', paidByName: sess ? sess.name : 'Direction'
+      });
+    });
+
+    /* Décaissements */
+    [['Facture électricité EDE', 'Électricité / Eau', 45000, '2026-10-25'],
+     ['Facture eau SOMAGEP', 'Électricité / Eau', 22000, '2026-11-03'],
+     ['Réparation table-bancs', 'Réparation', 35000, '2026-11-12'],
+     ['Fournitures de bureau', 'Fournitures', 28000, '2026-11-20'],
+     ['Carburant car de ramassage', 'Transport', 60000, '2026-12-02'],
+     ['Cantine — vivres', 'Cantine', 75000, '2026-12-05'],
+     ['Journée culturelle', 'Événement', 40000, '2026-12-10'],
+     ['Produits d\'entretien', 'Fonctionnement', 15000, '2026-12-14']
+    ].forEach(([label, category, amount, date]) => d.expenses.push({ id: DB.uid('e'), label, category, amount, date }));
+
     DB.save();
-    U.audit('Import', `Données de test générées : ${d.classes.length} classes, ${d.students.length} élèves, ${d.teachers.length} enseignants, ${d.timetable.length} créneaux, ${d.payments.length} paiements`);
+    U.audit('Import', `Données de test générées : ${d.classes.length} classes, ${d.students.length} élèves, ${d.teachers.length + d.staff.length} personnels, ${d.grades.length} notes, ${d.attendance.length} présences, ${d.payments.length} paiements`);
     return {
-      classes: d.classes.length, students: d.students.length, teachers: d.teachers.length,
-      timetable: d.timetable.length, payments: d.payments.length,
+      classes: d.classes.length, students: d.students.length, teachers: d.teachers.length, staff: d.staff.length,
+      timetable: d.timetable.length, payments: d.payments.length, grades: d.grades.length,
+      attendance: d.attendance.length, conduct: d.conduct.length, salaries: d.salaries.length, expenses: d.expenses.length,
       ok, overdue, partial, t2paid
     };
   }
@@ -185,13 +274,14 @@
         <p style="font-size:13.5px">Cette page génère un jeu de données réaliste pour tester l'interface :</p>
         <ul style="font-size:13.5px;margin:6px 0 12px 20px">
           <li>9 classes : de la 1ère à la 9e année (Fondamental 1 et 2, DEF en 9e)</li>
-          <li>8 matières, 10 enseignants, 108 élèves avec tuteurs et quartiers de Bamako</li>
+          <li>8 matières, 10 enseignants, 5 membres du personnel, 108 élèves avec tuteurs</li>
           <li>Échéanciers en 3 tranches, paiements du 2e trimestre : à jour, partiels et en retard</li>
+          <li>Notes du 1er trimestre complètes (bulletins prêts) + 2e trimestre en cours, conduite</li>
+          <li>Présences des 12 derniers jours d'école, salaires de novembre (quelques-uns dus), décaissements</li>
           <li>Emploi du temps complet : 5 jours × 4 créneaux pour chaque classe</li>
-          <li>Quelques bourses et prises en charge</li>
         </ul>
         <div class="card" style="background:var(--danger-light);border:none;padding:12px;margin-bottom:12px">
-          <b style="color:var(--danger)">⚠️ Attention :</b> les classes, élèves, enseignants, paiements et emplois du temps <b>existants de cette école seront remplacés</b>. Les autres données (personnel, décaissements) sont conservées.
+          <b style="color:var(--danger)">⚠️ Attention :</b> toutes les données pédagogiques et financières <b>existantes de cette école seront remplacées</b> (classes, élèves, enseignants, personnel, notes, présences, paiements, salaires, décaissements).
         </div>
         <button class="btn danger" id="btn-seed">⚡ Générer les données de test</button>
       </div>`;

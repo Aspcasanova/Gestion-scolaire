@@ -161,3 +161,4 @@ Les comptes et écoles de démonstration ont été **supprimés définitivement*
 
 ### 🧪 Données de test (v49)
 Page cachée `#/seed` (tapez `kalanko.com/#/seed` dans la barre d'adresse, en étant connecté comme promoteur ou directeur) : remplit l'établissement actif avec un jeu de test réaliste — 9 classes (1ère à 9e année, DEF en 9e), 8 matières, 10 enseignants, 108 élèves, échéanciers en 3 tranches avec paiements du 2e trimestre (à jour, partiels, en retard), bourses et emplois du temps complets (5 jours × 4 créneaux par classe). Remplace les données pédagogiques existantes de l'école (avec confirmation) ; n'apparaît nulle part dans la navigation.
+- v50 : le générateur `#/seed` couvre désormais tout : notes (T1 complet pour les bulletins, T2 en cours), conduite, présences des 12 derniers jours, personnel administratif, salaires de novembre (quelques-uns restés dus) et décaissements.
