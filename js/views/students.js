@@ -56,6 +56,13 @@
           <input type="number" name="newfee" min="0" step="500" value="0">
         </div>
       </div>
+      <div class="field" style="margin-top:4px">
+        <label>… ou collez directement vos lignes Excel (sélectionnez vos cellules → Ctrl+C → collez ici)</label>
+        <textarea id="paste-area" rows="5" placeholder="Prénom	Nom	Classe	Téléphone	tuteur…" style="width:100%;font-family:monospace;font-size:12.5px"></textarea>
+      </div>
+      <div class="form-actions" style="margin-bottom:12px">
+        <button class="btn secondary small" id="btn-paste-preview">👁️ Aperçu du contenu collé</button>
+      </div>
       <div style="display:flex;flex-direction:column;gap:6px;margin-top:6px;font-size:13.5px">
         <label style="display:flex;align-items:center;gap:8px">
           <input type="checkbox" name="createclasses" checked> Créer automatiquement les classes manquantes
@@ -68,6 +75,17 @@
     </div>`);
 
     box.querySelector('[data-template]').onclick = downloadTemplate;
+
+    box.querySelector('#btn-paste-preview').onclick = () => {
+      const text = box.querySelector('#paste-area').value;
+      if (!text.trim()) { U.toast('Collez d\'abord vos lignes dans la zone de texte', 'error'); return; }
+      const opts = {
+        createClasses: box.querySelector('[name=createclasses]').checked,
+        updateExisting: box.querySelector('[name=updateexisting]').checked,
+        newFee: Number(box.querySelector('[name=newfee]').value) || 0
+      };
+      showImportPreview(box, text, opts, render);
+    };
 
     box.querySelector('input[name=csvfile]').addEventListener('change', (e) => {
       const file = e.target.files[0];
