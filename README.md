@@ -137,3 +137,8 @@ Les comptes et écoles de démonstration ont été **supprimés définitivement*
 - **Reçu enrichi** : cumul payé/reste + prochaine échéance imprimés sur chaque reçu. **Verrou anti-doublon** : confirmation obligatoire pour encaisser deux fois le même montant le même jour.
 - **Structure pédagogique malienne** : niveaux Fondamental 1 (1ᵉʳ–6ᵉ an), Fondamental 2 (7ᵉ–9ᵉ an), Secondaire (10ᵉ–12ᵉ an) + examen final (DEF / BAC) pré-rempli selon le niveau ; les anciens niveaux (Primaire, Collège, Lycée) restent acceptés.
 - **Correctif** : formulaire élève réparé (balise `<form>` manquante — l'enregistrement pouvait échouer silencieusement).
+
+### 🎨 Design Pro & dashboard de monitoring (v44)
+- **Nouveau système de design** : typographie unifiée, ombres et arrondis harmonisés, boutons et formulaires affinés, tableaux plus lisibles, focus clavier visible, en-tête et barre latérale modernisés.
+- **Navigation groupée par domaine** : Pilotage · Vie scolaire · Finances · Personnel · Configuration (les rôles et accès restent inchangés).
+- **Dashboard de monitoring type SaaS** : KPI avec **tendances** (recettes du mois vs mois précédent, nouvelles inscriptions, taux de présence 7 jours), carte **🩺 Santé de l'établissement** avec barres de progression (recouvrement, présence, impayés), nouveau graphique **💳 encaissements par mode de paiement** (espèces, Orange Money, Wave, Moov…), effectifs par classe, et **🛰️ Activité récente** (dernières actions de l'équipe, cloisonnées par école).

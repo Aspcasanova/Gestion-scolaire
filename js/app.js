@@ -30,6 +30,15 @@
   };
 
   const MOBILE_NAV = ['dashboard', 'eleves', 'notes', 'presences', 'paiements'];
+
+  /* Navigation latérale groupée par domaine (design Pro) */
+  const NAV_GROUPS = [
+    { label: 'Pilotage', items: ['dashboard', 'journal'] },
+    { label: 'Vie scolaire', items: ['eleves', 'classes', 'notes', 'presences', 'emploi', 'cartes'] },
+    { label: 'Finances', items: ['paiements', 'salaires'] },
+    { label: 'Personnel', items: ['enseignants', 'personnel'] },
+    { label: 'Configuration', items: ['parametres', 'etablissements'] }
+  ];
   const ROLE_LABELS = {
     promoteur: 'Promoteur', directeur: 'Directeur', comptable: 'Comptable',
     enseignant: 'Enseignant', surveillant: 'Surveillant'
@@ -489,11 +498,14 @@
       if (sess) { mySessionToken = sess.token; startSessionWatcher(); }
     }
 
-    const navItems = Object.entries(ROUTES)
-      .filter(([, r]) => r.roles.includes(user.role) && !r.hidden)
-      .map(([key, r]) =>
-        `<button class="nav-item" data-route="${key}"><span class="ico">${r.ico}</span>${r.title}</button>`
-      ).join('');
+    const navItems = NAV_GROUPS.map((g) => {
+      const items = g.items.filter((k) => ROUTES[k] && ROUTES[k].roles.includes(user.role) && !ROUTES[k].hidden);
+      if (!items.length) return '';
+      return `<div class="nav-group-label">${g.label}</div>` +
+        items.map((key) =>
+          `<button class="nav-item" data-route="${key}"><span class="ico">${ROUTES[key].ico}</span>${ROUTES[key].title}</button>`
+        ).join('');
+    }).join('');
 
     const mobileNav = MOBILE_NAV
       .filter((k) => ROUTES[k] && ROUTES[k].roles.includes(user.role))
