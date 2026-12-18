@@ -141,7 +141,7 @@
             </form>`)}
           </div>
           <p style="text-align:center;margin:6px 0 0"><a href="#/admin" style="font-size:12px;color:var(--muted)">🛡️ Portail Super Admin</a> · <a href="#/super" style="font-size:12px;color:var(--muted)">🛰️ Console Super</a></p>
-          <p style="text-align:center;margin:8px 0 0;font-size:11px;color:var(--muted)">Version ${U.Remote ? U.Remote.APP_VERSION : '?'}</p>
+          <p style="text-align:center;margin:8px 0 0;font-size:11px;color:var(--muted)">Version ${U.Remote ? U.Remote.APP_VERSION : '?'} · <a href="/confidentialite.html" target="_blank" rel="noopener" style="color:var(--muted)">Politique de confidentialité</a></p>
         </div>
       </div>`;
 
@@ -581,6 +581,13 @@
         view.innerHTML = '';
         Views.seed(view);
         document.title = 'Données de test — Kalanko Écoles';
+        return;
+      }
+      if (key === 'annee' && ['promoteur', 'directeur'].includes(currentUser().role) && window.Views && Views.rollover) {
+        setActiveNav(null);
+        view.innerHTML = '';
+        Views.rollover(view);
+        document.title = 'Nouvelle année scolaire — Kalanko Écoles';
         return;
       }
       view.innerHTML = `<div class="card empty"><div class="ico">🚧</div><p>Page introuvable ou accès non autorisé pour votre rôle.</p></div>`;

@@ -38,7 +38,7 @@
   function teacherById(id) { return DB.load().teachers.find((t) => t.id === id) || null; }
   function studentName(st) { return st ? `${st.lastName || ''} ${st.firstName || ''}`.trim() : '—'; }
   function studentsOfClass(classId) {
-    return DB.load().students.filter((s) => s.classId === classId && s.status !== 'radié')
+    return DB.load().students.filter((s) => s.classId === classId && s.status !== 'radié' && s.status !== 'diplômé')
       .sort((a, b) => (a.lastName + a.firstName).localeCompare(b.lastName + b.firstName, 'fr'));
   }
 

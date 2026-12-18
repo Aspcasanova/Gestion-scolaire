@@ -26,7 +26,7 @@
     const isDirection = App.DIRECTION.includes(user.role);
     const month = U.todayISO().slice(0, 7);
     const prevMonth = (() => { const dt = new Date(); dt.setDate(1); dt.setMonth(dt.getMonth() - 1); return dt.toISOString().slice(0, 7); })();
-    const activeStudents = d.students.filter((s) => s.status !== 'radié');
+    const activeStudents = d.students.filter((s) => s.status !== 'radié' && s.status !== 'diplômé');
     const monthRevenue = d.payments
       .filter((p) => U.monthKey(p.date) === month)
       .reduce((a, p) => a + (Number(p.amount) || 0), 0);

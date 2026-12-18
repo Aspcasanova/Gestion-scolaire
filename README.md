@@ -166,3 +166,8 @@ Page cachée `#/seed` (tapez `kalanko.com/#/seed` dans la barre d'adresse, en é
 ### 📥 Import facilité (v51)
 - **Élèves** : en plus du fichier CSV, nouvelle option « coller directement depuis Excel » (sélectionnez vos cellules → Ctrl+C → collez dans la zone de l'import → Aperçu → Importer).
 - **Enseignants** : nouvel import CSV complet (bouton ⬆️ Importer) avec modèle téléchargeable, collage depuis Excel et aperçu avant validation. Un enseignant déjà présent (même nom, accents ignorés) est mis à jour sans doublon.
+
+### 🎓 Passage d'année scolaire & confidentialité (v52)
+- **Nouvelle année scolaire** (Paramètres → « 🎓 Nouvelle année scolaire » ou `kalanko.com/#/annee`) : montée automatique de chaque classe vers la suivante, diplômés de fin de cycle (statut « Diplômé », exclus des effectifs actifs), redoublement général possible classe par classe. Archive cloud + téléchargement JSON de l'année avant validation ; totaux payés archivés dans la fiche de chaque élève ; notes, présences, paiements et conduite réinitialisés ; année, périodes et échéanciers décalés d'un an automatiquement. Réservé au promoteur et au directeur.
+- **Correction** : la page `#/seed` était bien déployée mais non chargée par `index.html` — corrigé (elle fonctionne désormais en ligne).
+- **Politique de confidentialité** : nouvelle page `confidentialite.html` (données d'élèves mineurs, stockage local + cloud, droits, contact), liée en bas de l'écran de connexion.

@@ -15,7 +15,7 @@
 
   function paymentForm(onDone) {
     const d = DB.load();
-    const activeStudents = () => d.students.filter((s) => s.status !== 'radié');
+    const activeStudents = () => d.students.filter((s) => s.status !== 'radié' && s.status !== 'diplômé');
     const byName = (a, b) => U.studentName(a).localeCompare(U.studentName(b), 'fr');
     const firstClass = d.classes.length ? d.classes[0].id : '';
     const studentsOf = (classId) => activeStudents().filter((s) => s.classId === classId).sort(byName);
@@ -153,7 +153,7 @@
       });
       const total = shown.reduce((a, p) => a + (Number(p.amount) || 0), 0);
 
-      let debtors = d.students.filter((s) => s.status !== 'radié')
+      let debtors = d.students.filter((s) => s.status !== 'radié' && s.status !== 'diplômé')
         .map((s) => ({ s, due: U.dueForStudent(s), balance: U.dueForStudent(s) - U.paidForStudent(s.id), stt: U.paymentStatus(s), nt: U.nextTranche(s) }))
         .filter((r) => r.balance > 0)
         .sort((a, b) => b.balance - a.balance);
@@ -296,7 +296,7 @@
       if (expUnpaid) expUnpaid.onclick = () => {
         const d2 = DB.load();
         const rows = [['Élève', 'Matricule', 'Classe', 'Tuteur', 'Téléphone', 'Dû à ce jour', 'Payé', 'Reste', 'Prochaine échéance', 'Statut']];
-        d2.students.filter((s) => s.status !== 'radié')
+        d2.students.filter((s) => s.status !== 'radié' && s.status !== 'diplômé')
           .map((s) => ({ s, due: U.dueForStudent(s), paid: U.paidForStudent(s.id), nt: U.nextTranche(s), stt: U.paymentStatus(s) }))
           .map((r) => ({ ...r, balance: r.due - r.paid }))
           .filter((r) => r.balance > 0)
@@ -362,7 +362,7 @@
     /* Relance groupée : une fenêtre WhatsApp par famille, à envoyer une par une */
     function remindAllModal() {
       const d = DB.load();
-      const debtors = d.students.filter((s) => s.status !== 'radié')
+      const debtors = d.students.filter((s) => s.status !== 'radié' && s.status !== 'diplômé')
         .map((s) => ({ s, balance: U.dueForStudent(s) - U.paidForStudent(s.id) }))
         .filter((r) => r.balance > 0)
         .sort((a, b) => b.balance - a.balance);

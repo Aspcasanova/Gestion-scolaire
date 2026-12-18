@@ -8,7 +8,7 @@
 
   const API = '/api/registry';
   const HEARTBEAT_MS = 60000;
-  const APP_VERSION = 'v51';
+  const APP_VERSION = 'v52';
   const UPDATE_KEY = 'gs_update_flag';
   const SUB_KEY = 'gs_sub_flag';
 
@@ -72,7 +72,7 @@
         .filter((p) => U.monthKey(p.date) === month)
         .reduce((a, p) => a + (Number(p.amount) || 0), 0);
       let unpaidTotal = 0, lateCount = 0;
-      d.students.filter((s) => s.status !== 'radié').forEach((s) => {
+      d.students.filter((s) => s.status !== 'radié' && s.status !== 'diplômé').forEach((s) => {
         const due = U.dueForStudent(s);
         const bal = Math.max(0, due - U.paidForStudent(s.id));
         unpaidTotal += bal;
@@ -91,7 +91,7 @@
           schoolName: d.settings.schoolName || d.settings.name || 'École',
           promoteur: promoteurs,
           phone: d.settings.phone || '',
-          students: d.students.filter((s) => s.status !== 'radié').length,
+          students: d.students.filter((s) => s.status !== 'radié' && s.status !== 'diplômé').length,
           teachers: d.teachers.length + d.staff.length,
           classes: d.classes.length,
           version: APP_VERSION,

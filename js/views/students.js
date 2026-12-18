@@ -151,7 +151,7 @@
       const sex = sexRaw.startsWith('f') ? 'F' : (sexRaw.startsWith('m') ? 'M' : 'M');
       const birthDate = U.parseDateFR(U.pickField(row, ['datenaissance', 'naissance', 'datedenaissance', 'birthdate']));
       const statusRaw = U.normKey(U.pickField(row, ['statut', 'status']));
-      const status = statusRaw.includes('rad') ? 'radié' : 'actif';
+      const status = statusRaw.includes('rad') ? 'radié' : (statusRaw.includes('dipl') ? 'diplômé' : 'actif');
 
       const record = {
         matricule: U.pickField(row, ['matricule', 'matriculeeleve', 'id']),
@@ -251,6 +251,7 @@
         ${U.fieldHTML('Statut', `<select name="status">
             <option value="actif" ${!st || st.status === 'actif' ? 'selected' : ''}>Actif</option>
             <option value="radié" ${st && st.status === 'radié' ? 'selected' : ''}>Radié</option>
+            <option value="diplômé" ${st && st.status === 'diplômé' ? 'selected' : ''}>Diplômé (fin de cycle)</option>
           </select>`)}
       </div>
       <div class="form-actions">

@@ -122,7 +122,7 @@
       const classId = (view.querySelector('[name=fclass]') || {}).value || '';
       const studentId = (view.querySelector('[name=fstudent]') || {}).value || '';
 
-      let students = d.students.filter((s) => s.status !== 'radié');
+      let students = d.students.filter((s) => s.status !== 'radié' && s.status !== 'diplômé');
       if (classId) students = students.filter((s) => s.classId === classId);
       if (studentId) students = students.filter((s) => s.id === studentId);
       students.sort((a, b) => (a.lastName + a.firstName).localeCompare(b.lastName + b.firstName, 'fr'));

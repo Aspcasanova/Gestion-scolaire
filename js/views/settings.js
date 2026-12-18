@@ -143,6 +143,7 @@
           </p>
           <div class="form-actions">
             <button class="btn" id="btn-sub-contract">📜 ${sub.contract && sub.state !== 'expire' ? 'Voir / renouveler le contrat' : 'Signer le contrat & payer'}</button>
+            <button class="btn secondary" id="btn-new-year">🎓 Nouvelle année scolaire (montée de classe)</button>
           </div>
           ${hist ? `<div class="table-wrap" style="box-shadow:none;margin-top:8px"><table>
             <thead><tr><th>Date</th><th>Montant</th><th>Mode</th><th>Signataire</th><th>Valable jusqu'au</th></tr></thead>
@@ -181,6 +182,8 @@
 
       const subBtn = view.querySelector('#btn-sub-contract');
       if (subBtn) subBtn.onclick = () => App.contractModal(DB.activeSchoolId());
+      const newYearBtn = view.querySelector('#btn-new-year');
+      if (newYearBtn) newYearBtn.onclick = () => { location.hash = '#/annee'; };
 
       function userForm(u) {
         const me = App.currentUser();

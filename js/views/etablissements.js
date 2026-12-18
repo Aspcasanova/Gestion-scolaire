@@ -6,7 +6,7 @@
 
   function schoolStats(id) {
     const d = DB.loadSchool(id);
-    const active = d.students.filter((s) => s.status !== 'radié');
+    const active = d.students.filter((s) => s.status !== 'radié' && s.status !== 'diplômé');
     let expected = 0, paid = 0;
     active.forEach((st) => {
       const c = d.classes.find((x) => x.id === st.classId);
