@@ -318,6 +318,10 @@
         et la personnalisation.<br><br>
         Fait à Bamako, le ${new Date().toLocaleDateString('fr-FR')}.
       </div>
+      <div style="background:#e8f5ee;border:1px solid #9fd4b4;border-radius:8px;padding:10px 12px;font-size:12.5px;margin-top:10px">
+        📲 <b>Dépôt des paiements</b> : <b>Orange Money</b> ou <b>Wave</b> au numéro <b>+223 90 90 36 29</b>.
+        Indiquez le nom de votre école dans le motif, puis reportez la référence de la transaction ci-dessous.
+      </div>
       <div style="background:#fff8e6;border:1px solid #f0d896;border-radius:8px;padding:10px 12px;font-size:12.5px;margin-top:10px">
         💰 <b>Récapitulatif</b> : Abonnement <b>360 000 FCFA/an</b> ou <b>30 000 FCFA/mois</b> (12 mois) —
         au choix du promoteur et du directeur${firstYear ? ' + <b>100 000 FCFA</b> d\'installation, formation, mises à jour et personnalisation (1<sup>re</sup> année uniquement)' : ''}.
@@ -336,7 +340,7 @@
             <option>Espèces</option><option>Virement bancaire</option></select>`)}
         </div>
         ${U.fieldHTML('Montant total déclaré (FCFA)', `<input name="amount" type="number" min="0" step="500" value="${firstYear ? 460000 : 360000}">`)}
-        ${U.fieldHTML('Référence de la transaction (optionnel)', `<input name="reference" placeholder="N° de transaction, bordereau…">`)}
+        ${U.fieldHTML('Référence de la transaction (optionnel)', `<input name="reference" placeholder="Ex. ID transaction Orange Money / Wave">`)}
         <label style="display:flex;gap:8px;align-items:flex-start;font-size:12.5px;margin:10px 0">
           <input type="checkbox" name="consent" required style="margin-top:2px">
           <span>Je reconnais avoir lu et accepté les clauses du contrat ci-dessus et procède au paiement de l'abonnement.</span>

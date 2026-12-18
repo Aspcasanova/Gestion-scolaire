@@ -106,6 +106,7 @@ Chaque application installée se déclare automatiquement et bat un **heartbeat 
 - **Formule au choix** du promoteur et du directeur : **annuelle** (360 000 FCFA) ou **mensuelle** (30 000 FCFA × 12 mois).
 - **1ʳᵉ année uniquement** : **+ 100 000 FCFA** (une seule fois) pour l'**installation, la formation, les mises à jour et la personnalisation** — soit 460 000 FCFA la première année, puis 360 000 FCFA/an (ou 30 000 FCFA/mois) les années suivantes.
 - Le contrat signé numériquement enregistre la formule choisie, le montant, le mode de paiement et la référence de transaction.
+- **Dépôt des paiements : Orange Money ou Wave — +223 90 90 36 29** (même numéro pour les deux). Le numéro est affiché dans la modale de contrat ; le promoteur indique le nom de son école dans le motif et reporte la référence de la transaction.
 
 Chaque école teste la plateforme **gratuitement pendant 2 mois** (dès sa création). Ensuite :
 
