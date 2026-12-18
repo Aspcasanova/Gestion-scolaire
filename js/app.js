@@ -576,6 +576,13 @@
       return;
     }
     if (!r || !r.roles.includes(currentUser().role)) {
+      if (key === 'seed' && ['promoteur', 'directeur'].includes(currentUser().role) && window.Views && Views.seed) {
+        setActiveNav(null);
+        view.innerHTML = '';
+        Views.seed(view);
+        document.title = 'Données de test — Kalanko Écoles';
+        return;
+      }
       view.innerHTML = `<div class="card empty"><div class="ico">🚧</div><p>Page introuvable ou accès non autorisé pour votre rôle.</p></div>`;
       setActiveNav(null);
       return;

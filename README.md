@@ -158,3 +158,6 @@ Les comptes et écoles de démonstration ont été **supprimés définitivement*
 
 ### 🔒 Correction suppression (v47)
 - Après une suppression définitive, l'identifiant d'installation de l'école est effacé localement et son marqueur d'interdiction reste en place sur le serveur : l'ancienne installation ne peut plus se réinscrire au registre, même en se reconnectant. Une reconnexion crée une école entièrement nouvelle (vide).
+
+### 🧪 Données de test (v49)
+Page cachée `#/seed` (tapez `kalanko.com/#/seed` dans la barre d'adresse, en étant connecté comme promoteur ou directeur) : remplit l'établissement actif avec un jeu de test réaliste — 9 classes (1ère à 9e année, DEF en 9e), 8 matières, 10 enseignants, 108 élèves, échéanciers en 3 tranches avec paiements du 2e trimestre (à jour, partiels, en retard), bourses et emplois du temps complets (5 jours × 4 créneaux par classe). Remplace les données pédagogiques existantes de l'école (avec confirmation) ; n'apparaît nulle part dans la navigation.
