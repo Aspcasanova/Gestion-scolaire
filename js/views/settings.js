@@ -79,7 +79,6 @@
           <div class="form-actions">
             <button class="btn" id="btn-export">⬇️ Exporter la sauvegarde</button>
             <button class="btn secondary" id="btn-import">⬆️ Importer une sauvegarde</button>
-            <button class="btn danger" id="btn-reset">♻️ Réinitialiser (données démo)</button>
           </div>
           <input type="file" id="file-import" accept="application/json" style="display:none">
         </div>
@@ -433,16 +432,6 @@
         U.Cloud.config().auto = cloudAuto.checked;
         DB.savePlatform();
         U.toast(cloudAuto.checked ? 'Sauvegarde automatique activée' : 'Sauvegarde automatique désactivée', 'success');
-      };
-
-      view.querySelector('#btn-reset').onclick = () => {
-        U.confirmDialog(
-          'Attention : toutes les données actuelles seront remplacées par le jeu de démonstration et vous serez déconnecté. Continuer ?',
-          () => {
-            DB.reset();
-            location.hash = '';
-            location.reload();
-          });
       };
     }
 

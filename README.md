@@ -124,3 +124,6 @@ Chaque école teste la plateforme **gratuitement pendant 2 mois** (dès sa créa
 - À la création d'une école, case « ➕ Créer immédiatement un accès professionnel (directeur) » : le compte directeur est créé avec l'école, interface dédiée.
 - **Choix de l'interface au moment de la création du compte** : une seule école cochée = interface dédiée à cette école ; plusieurs écoles cochées = toutes gérées sur la même interface (sélecteur d'établissement en haut de l'écran). Le nombre d'écoles n'est pas limité.
 - Tarifs et dépôt (Orange Money / Wave — +223 90 90 36 29) affichés sur l'écran de connexion, dans les liens WhatsApp et dans le contrat.
+
+### 🧹 Aucun compte de démonstration (v36)
+Les comptes et écoles de démonstration ont été **supprimés définitivement** (promoteur/promoteur123, directeur/directeur123, etc.). Une migration automatique unique purge ces comptes (tant qu'ils gardent leur mot de passe par défaut) et les écoles de démonstration à la première ouverture. L'écran de connexion propose désormais **deux boutons : « 📝 S'inscrire »** (formulaire d'inscription envoyé sur WhatsApp) **et « 🔑 Se connecter »**. Une installation vierge affiche un formulaire « ⚙️ Première installation » pour créer le compte propriétaire.

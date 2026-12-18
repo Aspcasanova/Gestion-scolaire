@@ -49,18 +49,76 @@
     return (data.settings && data.settings.schoolName) || (meta && meta.name) || id;
   }
 
-  /* ---------- Connexion ---------- */
+  /* ---------- Connexion : inscription + connexion ---------- */
   function renderLogin() {
     const wrap = document.getElementById('app');
     const hasGoogle = !!U.Google.clientId();
     const superWa = (DB.platform().adminConfig || {}).superWhatsapp || '';
+    const firstRun = DB.users().length === 0;
+    const passFields = `
+              <div class="field" style="margin-bottom:10px">
+                <label>Identifiant</label>
+                <input name="username" autocomplete="username" required>
+              </div>
+              <div class="field" style="margin-bottom:14px">
+                <label>Mot de passe</label>
+                <input name="pass" type="password" autocomplete="current-password" required>
+              </div>`;
     wrap.innerHTML = `
       <div class="login-screen">
         <div class="login-card">
           <div class="logo">🎓</div>
           <h1>Kalanko Écoles</h1>
           <p class="sub">Plateforme de gestion scolaire multi-établissements</p>
-          ${hasGoogle ? `
+          <div class="form-actions" style="justify-content:center;margin:12px 0 4px">
+            <button class="btn" id="tab-inscription" type="button">📝 S'inscrire</button>
+            <button class="btn secondary" id="tab-connexion" type="button">🔑 Se connecter</button>
+          </div>
+
+          <div id="panel-inscription" style="display:none">
+            <p style="text-align:center;font-size:12.5px;color:var(--muted);margin:6px 0">
+              Inscrivez votre école : votre demande arrive directement sur le WhatsApp de la plateforme.</p>
+            <form id="signup-form">
+              <div class="field" style="margin-bottom:10px">
+                <label>Nom de l'école *</label>
+                <input name="schoolName" required placeholder="Complexe Scolaire …">
+              </div>
+              <div class="form-grid">
+                <div class="field" style="margin-bottom:10px"><label>Ville / quartier</label>
+                  <input name="city" placeholder="Bamako, Mali"></div>
+                <div class="field" style="margin-bottom:10px"><label>Vous êtes</label>
+                  <select name="role"><option value="promoteur">Promoteur</option><option value="directeur">Directeur</option></select></div>
+              </div>
+              <div class="field" style="margin-bottom:10px">
+                <label>Nom du responsable *</label>
+                <input name="responsible" required placeholder="M./Mme …">
+              </div>
+              <div class="field" style="margin-bottom:14px">
+                <label>Votre numéro WhatsApp *</label>
+                <input name="phone" type="tel" required placeholder="ex. 76 00 00 00">
+              </div>
+              <button class="btn" style="width:100%;justify-content:center">📤 Envoyer ma demande sur WhatsApp</button>
+            </form>
+          </div>
+
+          <div id="panel-connexion">
+            ${firstRun ? `
+            <div class="card" style="text-align:left;margin-top:8px">
+              <h3 style="margin-top:0">⚙️ Première installation</h3>
+              <p style="font-size:12.5px;color:var(--muted)">Aucun compte sur cet appareil. Créez le compte propriétaire (promoteur) :</p>
+              <form id="first-run-form">
+                <div class="field" style="margin-bottom:10px">
+                  <label>Nom complet</label><input name="name" required placeholder="M./Mme …">
+                </div>
+                <div class="field" style="margin-bottom:10px">
+                  <label>Identifiant</label><input name="username" required autocomplete="username">
+                </div>
+                <div class="field" style="margin-bottom:14px">
+                  <label>Mot de passe (4 caractères minimum)</label><input name="pass" type="password" required minlength="4" autocomplete="new-password">
+                </div>
+                <button class="btn" style="width:100%;justify-content:center">Créer le compte propriétaire</button>
+              </form>
+            </div>` : (hasGoogle ? `
             <div id="gsi-login" style="display:flex;justify-content:center;margin:10px 0"></div>
             <p style="text-align:center;font-size:12.5px;color:var(--muted)">
               Connectez-vous avec le compte Google rattaché par le promoteur.
@@ -68,40 +126,71 @@
             <p style="text-align:center;margin:6px 0">
               <a href="#" id="toggle-form" style="font-size:12px;color:var(--muted)">Utiliser un identifiant / code d'activation</a>
             </p>
-            <form id="login-form" style="display:none">
-              <div class="field" style="margin-bottom:10px">
-                <label>Identifiant</label>
-                <input name="username" autocomplete="username" required>
-              </div>
-              <div class="field" style="margin-bottom:14px">
-                <label>Mot de passe</label>
-                <input name="pass" type="password" autocomplete="current-password" required>
-              </div>
+            <form id="login-form" style="display:none">${passFields}
               <button class="btn" style="width:100%;justify-content:center">Se connecter</button>
-            </form>
-          ` : `
-            <form id="login-form">
-              <div class="field" style="margin-bottom:10px">
-                <label>Identifiant</label>
-                <input name="username" autocomplete="username" required>
-              </div>
-              <div class="field" style="margin-bottom:14px">
-                <label>Mot de passe</label>
-                <input name="pass" type="password" autocomplete="current-password" required>
-              </div>
+            </form>` : `
+            <form id="login-form">${passFields}
               <button class="btn" style="width:100%;justify-content:center">Se connecter</button>
-            </form>
-            <p class="login-hint">
-              Démo : <b>promoteur / promoteur123</b> · <b>directeur / directeur123</b><br>
-              comptable / compta123 · enseignant / prof123 · surveillant / surv123
-            </p>
-          `}
+            </form>`)}
+          </div>
           ${superWa ? `<p style="text-align:center;margin:8px 0 0"><a href="#" id="wa-promo-request" style="font-size:12.5px">🏫 Vous êtes promoteur ou directeur ? Créez / migrez votre école via WhatsApp</a></p>` : ''}
           <p style="text-align:center;margin:8px 0 0;font-size:11.5px;color:var(--muted)">💳 ${PRICING_TXT}<br>📲 Dépôt : <b style="color:var(--text)">${DEPOSIT_TXT}</b></p>
           <p style="text-align:center;margin:6px 0 0"><a href="#/admin" style="font-size:12px;color:var(--muted)">🛡️ Portail Super Admin</a> · <a href="#/super" style="font-size:12px;color:var(--muted)">🛰️ Console Super</a></p>
           <p style="text-align:center;margin:8px 0 0;font-size:11px;color:var(--muted)">Version ${U.Remote ? U.Remote.APP_VERSION : '?'}</p>
         </div>
       </div>`;
+
+    function showPanel(which) {
+      const ins = wrap.querySelector('#panel-inscription');
+      const con = wrap.querySelector('#panel-connexion');
+      const bIn = wrap.querySelector('#tab-inscription');
+      const bCo = wrap.querySelector('#tab-connexion');
+      ins.style.display = which === 'ins' ? '' : 'none';
+      con.style.display = which === 'ins' ? 'none' : '';
+      bIn.className = which === 'ins' ? 'btn' : 'btn secondary';
+      bCo.className = which === 'ins' ? 'btn secondary' : 'btn';
+    }
+    wrap.querySelector('#tab-inscription').onclick = () => showPanel('ins');
+    wrap.querySelector('#tab-connexion').onclick = () => showPanel('con');
+
+    wrap.querySelector('#signup-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const msg = "Bonjour 👋\nJe souhaite inscrire mon école sur Kalanko Écoles (kalanko.com).\n\n" +
+        "🏫 École : " + String(fd.get('schoolName') || '').trim() + "\n" +
+        "📍 Ville / quartier : " + String(fd.get('city') || '').trim() + "\n" +
+        "👤 Responsable : " + String(fd.get('responsible') || '').trim() + "\n" +
+        "👤 Je suis : " + String(fd.get('role') || 'promoteur') + "\n" +
+        "📞 WhatsApp : " + String(fd.get('phone') || '').trim() + "\n\n" +
+        "💰 Abonnement : 360 000 FCFA/an ou 30 000 FCFA/mois (1ʳᵉ année : + 100 000 FCFA d'installation et formation).\n" +
+        "📲 Dépôt : Orange Money / Wave — +223 90 90 36 29";
+      U.openWhatsApp(superWa || '90903629', msg);
+      U.toast('Demande prête — envoyez-la sur WhatsApp, puis connectez-vous', 'success');
+      showPanel('con');
+    });
+
+    const firstRunForm = wrap.querySelector('#first-run-form');
+    if (firstRunForm) firstRunForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const pass = String(fd.get('pass'));
+      if (pass.length < 4) { U.toast('Mot de passe : 4 caractères minimum', 'error'); return; }
+      DB.createUser({
+        name: String(fd.get('name')).trim(),
+        username: String(fd.get('username')).trim(),
+        pass, role: 'promoteur', schoolIds: [], linkId: null
+      });
+      const user = DB.users().find((u) => u.username === String(fd.get('username')).trim());
+      DB.audit('Création', `Compte propriétaire créé (@${user.username}) — première installation`);
+      DB.setSession(user, null);
+      const sess = DB.getSession();
+      mySessionToken = sess ? sess.token : null;
+      startSessionWatcher();
+      renderApp();
+      navigate('etablissements');
+      U.toast('Compte propriétaire créé — créez votre premier établissement', 'success');
+    });
+
     wrap.querySelector('#login-form').addEventListener('submit', (e) => {
       e.preventDefault();
       const fd = new FormData(e.target);
@@ -134,8 +223,9 @@
     const waPromo = wrap.querySelector('#wa-promo-request');
     if (waPromo) waPromo.onclick = (e) => {
       e.preventDefault();
-      U.openWhatsApp(superWa, "Bonjour 👋\nJe souhaite créer ou migrer mon école sur Kalanko Écoles.\n\n🏫 Nom de l'école : \n📍 Ville / quartier : \n📞 Mon numéro : \n👤 Je suis : promoteur / directeur\n\n💰 Abonnement : 360 000 FCFA/an ou 30 000 FCFA/mois (1ʳᵉ année : + 100 000 FCFA d'installation et formation).\n📲 Dépôt : Orange Money / Wave — +223 90 90 36 29");
+      showPanel('ins');
     };
+    showPanel('con');
   }
 
   /* Connexion par compte Google : l'email doit avoir été rattaché par le
@@ -174,17 +264,22 @@
 
   function finishLogin(user) {
     const allowed = DB.allowedSchools({ role: user.role, schoolIds: user.schoolIds || [] });
-    if (!allowed.length) {
+    if (!allowed.length && user.role !== 'promoteur') {
       U.toast('Aucun établissement actif ne vous est rattaché. Contactez le promoteur.', 'error');
       return;
     }
-    DB.setSession(user, allowed[0].id);
+    DB.setSession(user, allowed.length ? allowed[0].id : null);
     const sess = DB.getSession();
     mySessionToken = sess ? sess.token : null;
     startSessionWatcher();
     DB.audit('Connexion', `${user.name} (@${user.username}) — ${U.esc(ROLE_LABELS[user.role] || user.role)}`);
-    U.toast(`Bienvenue, ${user.name} !`, 'success');
     renderApp();
+    if (!allowed.length) {
+      U.toast('Créez votre premier établissement pour commencer', 'success');
+      navigate('etablissements');
+      return;
+    }
+    U.toast(`Bienvenue, ${user.name} !`, 'success');
     navigate('dashboard');
   }
 

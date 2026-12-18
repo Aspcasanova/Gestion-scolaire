@@ -51,6 +51,7 @@
       const raw = localStorage.getItem(PLATFORM_KEY);
       if (raw) {
         platform = JSON.parse(raw);
+        purgeDemoData(platform);
         return platform;
       }
     } catch (e) { /* reseed below */ }
@@ -85,7 +86,7 @@
         linkId: u.linkId || null
       }));
       if (!users.some((u) => u.role === 'promoteur')) {
-        users.unshift({ id: uid('u'), username: 'promoteur', pass: 'promoteur123', name: 'Promoteur', role: 'promoteur', schoolIds: [], linkId: null });
+        users.unshift({ id: uid('u'), username: 'promoteur', pass: '', name: 'Promoteur', role: 'promoteur', schoolIds: [], linkId: null });
       }
       localStorage.removeItem(LEGACY_KEY);
       return { schools: [{ id, status: 'active' }], users };
@@ -141,7 +142,14 @@
 
   function load() {
     const id = activeSchoolId();
-    if (id !== activeId) { activeCache = loadSchool(id); activeId = id; }
+    if (id !== activeId) { activeCache = id ? loadSchool(id) : null; activeId = id; }
+    if (!activeCache) {
+      /* Aucun établissement actif (première installation) : jeu de données
+         éphémère, non persisté, le temps de créer la première école. */
+      const ephemeral = emptySchoolData();
+      ephemeral.settings = defaultSettings('Mon École');
+      return ephemeral;
+    }
     return activeCache;
   }
 
@@ -381,126 +389,50 @@
     return 'S' + d.counters.salary.toString().padStart(5, '0');
   }
 
-  /* ---------- Jeu de démonstration ---------- */
-  function buildDemoData(profile) {
-    const data = emptySchoolData();
-    const tCount = profile.small ? 2 : 4;
-    const classDefs = profile.small
-      ? [['6e A', 'Collège', 40000], ['5e A', 'Collège', 40000]]
-      : [['6e A', 'Collège', 45000], ['5e B', 'Collège', 45000], ['3e A', 'Collège', 55000], ['2nde S', 'Lycée', 65000]];
-    classDefs.forEach((c, i) => data.classes.push({ id: 'c' + (i + 1), name: c[0], level: c[1], fee: c[2], mainTeacherId: 't' + ((i % tCount) + 1) }));
-
-    const teacherDefs = profile.small
-      ? [['Bakary', 'Koné', 'Mathématiques', 120000], ['Rokia', 'Fané', 'Français', 115000]]
-      : [['Amadou', 'Traoré', 'Mathématiques', 150000], ['Fatoumata', 'Diallo', 'Français', 140000], ['Ibrahim', 'Keïta', 'Sciences', 145000], ['Aïssata', 'Coulibaly', 'Anglais', 130000]];
-    teacherDefs.forEach((t, i) => data.teachers.push({ id: 't' + (i + 1), firstName: t[0], lastName: t[1], specialty: t[2], salary: t[3], phone: '+223 76 00 00 0' + i, email: '' }));
-
-    [['Oumar', 'Sissoko', 'Surveillant général', 90000], ['Mariam', 'Bah', 'Comptable', 110000]].forEach((p, i) =>
-      data.staff.push({ id: 'p' + (i + 1), firstName: p[0], lastName: p[1], position: p[2], salary: p[3], phone: '+223 66 11 22 3' + i }));
-
-    const subjectDefs = [['Français', 4], ['Mathématiques', 4], ['Anglais', 2], ['SVT', 3], ['Histoire-Géographie', 2]];
-    subjectDefs.forEach((s, i) => data.subjects.push({ id: 's' + (i + 1), name: s[0], coefficient: s[1] }));
-
-    const firstNames = ['Moussa', 'Oumou', 'Seydou', 'Mariam', 'Bakary', 'Kadidia', 'Cheick', 'Rokia', 'Modibo', 'Djénéba', 'Souleymane', 'Aminata'];
-    const lastNames = ['Sanogo', 'Maïga', 'Cissé', 'Sissoko', 'Dembélé', 'Konaté'];
-    let n = 0;
-    data.classes.forEach((c) => {
-      const count = profile.small ? 5 : 7;
-      for (let i = 0; i < count; i++) {
-        n += 1;
-        data.students.push({
-          id: 'st' + c.id + n,
-          matricule: '2024-' + String(n).padStart(4, '0'),
-          firstName: firstNames[n % firstNames.length],
-          lastName: lastNames[(n * 5) % lastNames.length],
-          sex: n % 2 === 0 ? 'F' : 'M',
-          birthDate: '201' + (n % 4) + '-0' + ((n % 9) + 1) + '-1' + (n % 9),
-          classId: c.id,
-          guardian: 'Père',
-          guardianName: lastNames[(n + 2) % lastNames.length] + ' ' + firstNames[(n + 3) % firstNames.length],
-          phone: '+223 7' + (n % 8) + ' 12 34 5' + n % 10,
-          address: 'Bamako',
-          status: 'actif',
-          enrolledAt: '2024-10-01'
-        });
-      }
-    });
-
-    data.students.forEach((st, si) => {
-      data.subjects.forEach((sub) => {
-        ['devoir1', 'devoir2', 'composition'].forEach((tp, ti) => {
-          data.grades.push({
-            id: 'g' + si + sub.id + tp,
-            studentId: st.id, subjectId: sub.id, term: 1, type: tp,
-            value: Math.round((6 + ((si * 7 + sub.name.length * 3 + ti * 11) % 140) / 10) * 4) / 4
-          });
-        });
-      });
-      data.conduct.push({ id: 'cd' + si, studentId: st.id, term: 1, value: 5 + (si % 6), remark: '' });
-    });
-
-    const months = ['2024-10', '2024-11', '2024-12'];
-    data.students.forEach((st, si) => {
-      data.payments.push({
-        id: 'pi' + si, receiptNo: 'R' + String(si + 1).padStart(5, '0'),
-        studentId: st.id, date: '2024-10-05', term: 1, type: 'inscription',
-        amount: 25000, method: 'espèces', note: 'Inscription'
-      });
-      months.forEach((m, mi) => {
-        if ((si + mi) % 4 === 0) return;
-        data.payments.push({
-          id: 'p' + si + mi, receiptNo: 'R' + String(100 + si * 3 + mi).padStart(5, '0'),
-          studentId: st.id, date: m + '-05', term: 1, type: 'scolarite',
-          amount: (data.classes.find((c) => c.id === st.classId) || {}).fee || 45000,
-          method: si % 3 === 0 ? 'Orange Money' : 'espèces', note: 'Mensualité ' + m
-        });
-      });
-    });
-
-    const days = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi'];
-    const hours = [['08:00', '10:00'], ['10:15', '12:15'], ['13:00', '15:00'], ['15:15', '17:15']];
-    data.classes.forEach((c) => {
-      days.forEach((day, di) => {
-        hours.forEach((h, hi) => {
-          data.timetable.push({
-            id: 'tt' + c.id + di + hi, classId: c.id, day,
-            start: h[0], end: h[1],
-            subjectId: data.subjects[(di * 2 + hi) % data.subjects.length].id,
-            teacherId: data.teachers[(di + hi) % data.teachers.length].id
-          });
-        });
-      });
-    });
-
-    data.counters = { student: n, receipt: 200, salary: 0 };
-    return data;
-  }
-
+  /* ---------- Démarrage propre : aucune donnée ni compte de démonstration ---------- */
   function seed() {
-    const s1 = newSchoolId();
-    const s2 = newSchoolId();
-    const dataA = buildDemoData({ small: false });
-    dataA.settings = Object.assign(defaultSettings('École Privée La Réussite'), { motto: 'Discipline — Travail — Réussite' });
-    const dataB = buildDemoData({ small: true });
-    dataB.settings = Object.assign(defaultSettings('Complexe Scolaire L\'Excellence'), {
-      motto: 'Excellence — Rigueur — Avenir',
-      idCardPrimary: '#1f618d', idCardSecondary: '#aed6f1'
-    });
-    schoolCaches.set(s1, dataA);
-    schoolCaches.set(s2, dataB);
-    saveSchool(s1);
-    saveSchool(s2);
-    return {
-      schools: [{ id: s1, status: 'active' }, { id: s2, status: 'active' }],
-      users: [
-        { id: 'u1', username: 'promoteur', pass: 'promoteur123', name: 'Promoteur Kalanko', role: 'promoteur', schoolIds: [], linkId: null },
-        { id: 'u2', username: 'directeur', pass: 'directeur123', name: 'M. Diarra (Directeur)', role: 'directeur', schoolIds: [s1, s2], linkId: null },
-        { id: 'u3', username: 'comptable', pass: 'compta123', name: 'Mme Bah (Comptable)', role: 'comptable', schoolIds: [s1], linkId: null },
-        { id: 'u4', username: 'enseignant', pass: 'prof123', name: 'M. Traoré (Enseignant)', role: 'enseignant', schoolIds: [s1], linkId: 't1' },
-        { id: 'u5', username: 'surveillant', pass: 'surv123', name: 'M. Sissoko (Surveillant)', role: 'surveillant', schoolIds: [s1], linkId: 'p1' }
-      ]
-    };
+    return { schools: [], users: [], demoPurged: true };
   }
+
+  /* Purge définitive (une seule fois) des comptes et écoles de démonstration
+     créés par les anciennes versions : écoles aux identifiants sans tiret
+     (c1, stc1, t1…) et comptes conservant leur mot de passe par défaut. */
+  function looksDemo(data) {
+    const ids = [];
+    if (data.classes && data.classes[0]) ids.push(data.classes[0].id);
+    if (data.students && data.students[0]) ids.push(data.students[0].id);
+    if (data.teachers && data.teachers[0]) ids.push(data.teachers[0].id);
+    if (data.staff && data.staff[0]) ids.push(data.staff[0].id);
+    return ids.length > 0 && ids.every((x) => !String(x).includes('-'));
+  }
+
+  const DEMO_ACCOUNTS = [
+    ['promoteur', 'promoteur123'], ['directeur', 'directeur123'],
+    ['comptable', 'compta123'], ['enseignant', 'prof123'], ['surveillant', 'surv123']
+  ];
+
+  function purgeDemoData(pl) {
+    if (pl.demoPurged) return;
+    const demoSchools = (pl.schools || []).filter((s) => {
+      let d = null;
+      try { d = JSON.parse(localStorage.getItem(SCHOOL_PREFIX + s.id)); } catch (e) { d = null; }
+      return d && looksDemo(d);
+    });
+    const demoIds = demoSchools.map((s) => s.id);
+    const demoUsers = (pl.users || []).filter((u) =>
+      !u.googleEmail && DEMO_ACCOUNTS.some(([un, pw]) => u.username === un && u.pass === pw));
+    if (demoSchools.length || demoUsers.length) {
+      pl.schools = (pl.schools || []).filter((s) => !demoIds.includes(s.id));
+      demoIds.forEach((id) => { localStorage.removeItem(SCHOOL_PREFIX + id); schoolCaches.delete(id); });
+      pl.users = (pl.users || []).filter((u) => !demoUsers.includes(u));
+      const sess = getSession();
+      if (sess && demoUsers.some((u) => u.username === sess.username)) localStorage.removeItem(SESSION_KEY);
+      savePlatform();
+    }
+    pl.demoPurged = true;
+    savePlatform();
+  }
+
 
   window.DB = {
     ROLES, load, save, replace, loadSchool, savePlatform, platform: loadPlatform,
