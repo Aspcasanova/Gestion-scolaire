@@ -11,8 +11,8 @@
   const SS_KEY = 'kalanko_admin_key';
   const API = '/api/registry';
 
-  const DEFAULT_PROM = "Bonjour 👋\nJe suis promoteur d'un établissement scolaire.\nJe souhaite créer mon école sur Kalanko Écoles (kalanko.com).\n\n🏫 Nom de l'école : \n📍 Ville / quartier : \n📞 Mon numéro : ";
-  const DEFAULT_DIR = "Bonjour 👋\nJe suis directeur d'une école.\nJe souhaite gérer mon école sur Kalanko Écoles (kalanko.com).\n\n🏫 Nom de l'école : \n📍 Ville / quartier : \n📞 Mon numéro : ";
+  const DEFAULT_PROM = "Bonjour 👋\nJe suis promoteur d'un établissement scolaire.\nJe souhaite créer mon école sur Kalanko Écoles (kalanko.com).\n\n🏫 Nom de l'école : \n📍 Ville / quartier : \n📞 Mon numéro : \n\n💰 Abonnement : 360 000 FCFA/an ou 30 000 FCFA/mois (1ʳᵉ année : + 100 000 FCFA d'installation et formation).\n📲 Dépôt : Orange Money / Wave — +223 90 90 36 29";
+  const DEFAULT_DIR = "Bonjour 👋\nJe suis directeur d'une école.\nJe souhaite gérer mon école sur Kalanko Écoles (kalanko.com).\n\n🏫 Nom de l'école : \n📍 Ville / quartier : \n📞 Mon numéro : \n\n💰 Abonnement : 360 000 FCFA/an ou 30 000 FCFA/mois (1ʳᵉ année : + 100 000 FCFA d'installation et formation).\n📲 Dépôt : Orange Money / Wave — +223 90 90 36 29";
 
   function waUrl(phone, msg) {
     let digits = String(phone || '').replace(/\D/g, '');

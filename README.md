@@ -118,3 +118,9 @@ Chaque école teste la plateforme **gratuitement pendant 2 mois** (dès sa créa
 ### Côté super-utilisateur (console `#/super`)
 - Nouvelle colonne **Abonnement** : essai (jours restants), actif (jusqu'au…), expiré.
 - Bouton **💳** par école : **Activer / Renouveler 12 mois**, **Accorder 3 mois**, ou **Retirer l'accès payant** — appliqué sur l'application de l'école à son prochain contact (60 s max, en ligne).
+
+### 👤 Comptes professionnels & multi-écoles (promoteur et directeur)
+- Le promoteur **et le directeur** créent les comptes directement avec mot de passe (Paramètres → Utilisateurs, ou « 👤 Créer un accès » / « 🏫 Créer une école » dans Mes établissements) — connexion immédiate, sans code d'activation (l'invitation WhatsApp par code reste possible en laissant le mot de passe vide).
+- À la création d'une école, case « ➕ Créer immédiatement un accès professionnel (directeur) » : le compte directeur est créé avec l'école, interface dédiée.
+- **Choix de l'interface au moment de la création du compte** : une seule école cochée = interface dédiée à cette école ; plusieurs écoles cochées = toutes gérées sur la même interface (sélecteur d'établissement en haut de l'écran). Le nombre d'écoles n'est pas limité.
+- Tarifs et dépôt (Orange Money / Wave — +223 90 90 36 29) affichés sur l'écran de connexion, dans les liens WhatsApp et dans le contrat.

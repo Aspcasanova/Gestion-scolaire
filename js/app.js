@@ -34,6 +34,8 @@
     promoteur: 'Promoteur', directeur: 'Directeur', comptable: 'Comptable',
     enseignant: 'Enseignant', surveillant: 'Surveillant'
   };
+  const PRICING_TXT = "Abonnement : 360 000 FCFA/an ou 30 000 FCFA/mois — 1ʳᵉ année : + 100 000 FCFA (installation & formation)";
+  const DEPOSIT_TXT = 'Orange Money / Wave : +223 90 90 36 29';
 
   function currentUser() { return DB.getSession(); }
 
@@ -95,6 +97,7 @@
             </p>
           `}
           ${superWa ? `<p style="text-align:center;margin:8px 0 0"><a href="#" id="wa-promo-request" style="font-size:12.5px">🏫 Vous êtes promoteur ou directeur ? Créez / migrez votre école via WhatsApp</a></p>` : ''}
+          <p style="text-align:center;margin:8px 0 0;font-size:11.5px;color:var(--muted)">💳 ${PRICING_TXT}<br>📲 Dépôt : <b style="color:var(--text)">${DEPOSIT_TXT}</b></p>
           <p style="text-align:center;margin:6px 0 0"><a href="#/admin" style="font-size:12px;color:var(--muted)">🛡️ Portail Super Admin</a> · <a href="#/super" style="font-size:12px;color:var(--muted)">🛰️ Console Super</a></p>
           <p style="text-align:center;margin:8px 0 0;font-size:11px;color:var(--muted)">Version ${U.Remote ? U.Remote.APP_VERSION : '?'}</p>
         </div>
@@ -131,7 +134,7 @@
     const waPromo = wrap.querySelector('#wa-promo-request');
     if (waPromo) waPromo.onclick = (e) => {
       e.preventDefault();
-      U.openWhatsApp(superWa, "Bonjour 👋\nJe souhaite créer ou migrer mon école sur Kalanko Écoles.\n\n🏫 Nom de l'école : \n📍 Ville / quartier : \n📞 Mon numéro : \n👤 Je suis : promoteur / directeur");
+      U.openWhatsApp(superWa, "Bonjour 👋\nJe souhaite créer ou migrer mon école sur Kalanko Écoles.\n\n🏫 Nom de l'école : \n📍 Ville / quartier : \n📞 Mon numéro : \n👤 Je suis : promoteur / directeur\n\n💰 Abonnement : 360 000 FCFA/an ou 30 000 FCFA/mois (1ʳᵉ année : + 100 000 FCFA d'installation et formation).\n📲 Dépôt : Orange Money / Wave — +223 90 90 36 29");
     };
   }
 

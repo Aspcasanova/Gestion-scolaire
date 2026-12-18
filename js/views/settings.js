@@ -186,8 +186,8 @@
         const me = App.currentUser();
         const mySchools = DB.allowedSchools(me);
         const roleOptions = me.role === 'promoteur'
-          ? [['directeur', 'Directeur (peut gérer plusieurs écoles)'], ['comptable', 'Comptable / Secrétaire'], ['enseignant', 'Enseignant'], ['surveillant', 'Surveillant']]
-          : [['comptable', 'Comptable / Secrétaire'], ['enseignant', 'Enseignant'], ['surveillant', 'Surveillant']];
+          ? [['directeur', 'Directeur (peut créer des comptes et gérer plusieurs écoles)'], ['comptable', 'Comptable / Secrétaire'], ['enseignant', 'Enseignant'], ['surveillant', 'Surveillant']]
+          : [['directeur', 'Directeur (peut créer des comptes et gérer son école)'], ['comptable', 'Comptable / Secrétaire'], ['enseignant', 'Enseignant'], ['surveillant', 'Surveillant']];
         const teachers = DB.load().teachers;
         const box = U.el(`<div>
           <form>
@@ -208,6 +208,10 @@
             </div>
             <div class="field" style="margin-top:12px">
               <label>Établissements autorisés</label>
+              <p style="font-size:12px;color:var(--muted);margin:4px 0 6px">
+                💡 <b>Une seule école cochée</b> = interface dédiée à cette école (compte professionnel).
+                <b>Plusieurs écoles cochées</b> = toutes gérées sur la même interface, avec un sélecteur d'établissement en haut.
+              </p>
               <div style="display:flex;flex-direction:column;gap:6px">
                 ${mySchools.map((s) => `<label style="display:flex;align-items:center;gap:8px;font-size:14px">
                   <input type="checkbox" name="school" value="${s.id}" ${u && (u.schoolIds || []).includes(s.id) ? 'checked' : ''}> 🏫 ${U.esc(App.schoolName(s.id))}

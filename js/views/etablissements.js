@@ -35,6 +35,22 @@
           ${U.fieldHTML('Année scolaire', `<input name="year" value="${U.todayISO().slice(0, 4)}-${Number(U.todayISO().slice(0, 4)) + 1}">`)}
           ${U.fieldHTML('Couleur des cartes', `<input type="color" name="idCardPrimary" value="#0b7a3e" style="height:42px;padding:4px">`)}
         </div>
+        <div class="field" style="margin-top:12px">
+          <label style="display:flex;gap:8px;align-items:center;font-size:13.5px;cursor:pointer">
+            <input type="checkbox" name="mkAccess"> ➕ Créer immédiatement un accès professionnel (directeur) pour cette école
+          </label>
+          <div id="access-fields" style="display:none;margin-top:8px">
+            <div class="form-grid">
+              ${U.fieldHTML('Nom complet du directeur *', `<input name="accName" placeholder="M./Mme …">`)}
+              ${U.fieldHTML('Identifiant *', `<input name="accUsername" autocomplete="off" placeholder="ex. diarra">`)}
+              ${U.fieldHTML('Mot de passe *', `<input name="accPass" type="text" autocomplete="off" placeholder="Mot de passe professionnel">`)}
+            </div>
+            <p style="font-size:12px;color:var(--muted);margin:6px 0 0">
+              Ce compte ne verra que cette école (interface dédiée). Pour qu'un même compte gère
+              plusieurs écoles sur la même interface, utilisez plutôt « 👤 Créer un accès » en cochant plusieurs écoles.
+            </p>
+          </div>
+        </div>
         <div class="form-actions">
           <button class="btn" type="submit">🏫 Créer l'établissement</button>
           <button class="btn secondary" type="button" data-cancel>Annuler</button>
@@ -42,11 +58,37 @@
       </form>
     </div>`);
     box.querySelector('[data-cancel]').onclick = U.closeModal;
+    box.querySelector('[name=mkAccess]').onchange = (e) => {
+      box.querySelector('#access-fields').style.display = e.target.checked ? '' : 'none';
+    };
     box.querySelector('form').addEventListener('submit', (e) => {
       e.preventDefault();
       const data = Object.fromEntries(new FormData(e.target).entries());
+      if (data.mkAccess) {
+        const accUser = String(data.accUsername || '').trim();
+        if (!String(data.accName || '').trim() || !accUser || !String(data.accPass || '').trim()) {
+          U.toast("Renseignez le nom, l'identifiant et le mot de passe du directeur", 'error');
+          return;
+        }
+        if (DB.users().some((x) => x.username === accUser)) {
+          U.toast('Cet identifiant existe déjà', 'error');
+          return;
+        }
+      }
       const id = DB.createSchool(data);
-      U.toast(`Établissement « ${data.name} » créé`, 'success');
+      if (data.mkAccess) {
+        const accUser = String(data.accUsername).trim();
+        DB.createUser({
+          name: String(data.accName).trim(), username: accUser,
+          pass: String(data.accPass).trim(), role: 'directeur',
+          schoolIds: [id], linkId: null
+        });
+        DB.savePlatform();
+        U.toast(`Établissement « ${data.name} » créé + accès directeur @${accUser} (interface dédiée)`, 'success');
+        U.audit('Création', `Accès directeur @${accUser} créé avec l'établissement ${data.name}`);
+      } else {
+        U.toast(`Établissement « ${data.name} » créé`, 'success');
+      }
       U.closeModal();
       onDone(id);
     });
@@ -71,6 +113,10 @@
         </div>
         <div class="field" style="margin-top:12px">
           <label>Établissements autorisés (plusieurs choix possibles)</label>
+          <p style="font-size:12px;color:var(--muted);margin:4px 0 6px">
+            💡 <b>Une seule école cochée</b> = interface dédiée à cette école (compte professionnel).
+            <b>Plusieurs écoles cochées</b> = toutes gérées sur la même interface, avec un sélecteur d'établissement en haut.
+          </p>
           <div style="display:flex;flex-direction:column;gap:6px">
             ${schools.map((s) => `<label style="display:flex;align-items:center;gap:8px;font-size:14px">
               <input type="checkbox" name="school" value="${s.id}"> 🏫 ${U.esc(App.schoolName(s.id))}
