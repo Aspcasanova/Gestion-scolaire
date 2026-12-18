@@ -116,7 +116,7 @@ export async function onRequestPost({ request, env }) {
            locales à son prochain contact (tombstone), puis cessera d'exister. */
         await env.DB.batch([
           env.DB.prepare('DELETE FROM registry WHERE instance_id = ?1').bind(target).run(),
-          env.DB.prepare('INSERT INTO wiped_instances (instance_id, at) VALUES (?1, ?2) ON CONFLICT(instance_id) DO NOTHING').bind(target, now)
+          env.DB.prepare('INSERT INTO wiped_instances (instance_id, at) VALUES (?1, ?2) ON CONFLICT(instance_id) DO NOTHING').bind(target, new Date().toISOString())
         ]);
       } else if (action === 'purge') {
         /* Purge des sauvegardes cloud d'une école (clé de groupe). */
