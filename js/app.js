@@ -53,7 +53,7 @@
   function renderLogin() {
     const wrap = document.getElementById('app');
     const hasGoogle = !!U.Google.clientId();
-    const superWa = (DB.platform().adminConfig || {}).superWhatsapp || '';
+    const superWa = (DB.platform().adminConfig || {}).superWhatsapp || '90903629';
     const firstRun = DB.users().length === 0;
     const passFields = `
               <div class="field" style="margin-bottom:10px">
@@ -103,10 +103,10 @@
 
           <div id="panel-connexion">
             ${firstRun ? `
-            <div class="card" style="text-align:left;margin-top:8px">
-              <h3 style="margin-top:0">⚙️ Première installation</h3>
-              <p style="font-size:12.5px;color:var(--muted)">Aucun compte sur cet appareil. Créez le compte propriétaire (promoteur) :</p>
-              <form id="first-run-form">
+            <p style="text-align:center;margin:8px 0">
+              <a href="#" id="first-run-toggle" style="font-size:12px;color:var(--muted)">⚙️ Première installation sur cet appareil — créer le compte propriétaire</a>
+            </p>
+            <form id="first-run-form" style="display:none">
                 <div class="field" style="margin-bottom:10px">
                   <label>Nom complet</label><input name="name" required placeholder="M./Mme …">
                 </div>
@@ -117,8 +117,7 @@
                   <label>Mot de passe (4 caractères minimum)</label><input name="pass" type="password" required minlength="4" autocomplete="new-password">
                 </div>
                 <button class="btn" style="width:100%;justify-content:center">Créer le compte propriétaire</button>
-              </form>
-            </div>` : (hasGoogle ? `
+            </form>` : (hasGoogle ? `
             <div id="gsi-login" style="display:flex;justify-content:center;margin:10px 0"></div>
             <p style="text-align:center;font-size:12.5px;color:var(--muted)">
               Connectez-vous avec le compte Google rattaché par le promoteur.
@@ -218,6 +217,12 @@
     if (toggle) toggle.onclick = (e) => {
       e.preventDefault();
       const f = wrap.querySelector('#login-form');
+      f.style.display = f.style.display === 'none' ? '' : 'none';
+    };
+    const firstRunToggle = wrap.querySelector('#first-run-toggle');
+    if (firstRunToggle) firstRunToggle.onclick = (e) => {
+      e.preventDefault();
+      const f = wrap.querySelector('#first-run-form');
       f.style.display = f.style.display === 'none' ? '' : 'none';
     };
     const waPromo = wrap.querySelector('#wa-promo-request');
@@ -572,8 +577,7 @@
   function refresh() { navigate(location.hash.replace(/^#\/?/, '')); }
 
   window.addEventListener('hashchange', () => {
-    const k = location.hash.replace(/^#\/?/, '');
-    if (currentUser() || k === 'admin' || k === 'super') navigate(k);
+    navigate(location.hash.replace(/^#\/?/, ''));
   });
 
   /* ---------- Bannière d'installation PWA ---------- */
