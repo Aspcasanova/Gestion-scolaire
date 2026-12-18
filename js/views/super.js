@@ -146,7 +146,7 @@
 
     view.querySelector('#btn-logout-super').onclick = () => {
       sessionStorage.removeItem(SS_KEY);
-      render(view);
+      loginCard(view);
     };
     view.querySelector('#btn-refresh').onclick = () => loadList(view);
 
@@ -273,6 +273,7 @@
               <button class="btn small secondary" data-msg="${r.instance_id}" title="Message">📢</button>
               <button class="btn small ${r.maintenance ? 'gold' : 'danger'}" data-maint="${r.instance_id}" data-on="${r.maintenance ? 0 : 1}" title="${r.maintenance ? 'Désactiver la maintenance' : 'Mode maintenance'}">🛠️</button>
               <button class="btn small secondary" data-update="${r.instance_id}" title="Forcer la mise à jour">⬆️</button>
+              <button class="btn small secondary" data-repair="${r.instance_id}" title="Réparer : effacer message, maintenance et mise à jour de CETTE école uniquement">🧹</button>
               <button class="btn small secondary" data-sub="${r.instance_id}" title="Abonnement">💳</button>
               <button class="btn small danger" data-del="${r.instance_id}" title="Retirer du registre">🗑️</button>
             </div></td>
@@ -295,6 +296,17 @@
           U.confirmDialog("⬆️ Forcer la mise à jour de cette installation ? Elle rechargera automatiquement avec la dernière version.", async () => {
             try { await action(b.dataset.update, 'update'); U.toast('Mise à jour déclenchée', 'success'); loadList(view); }
             catch (e) { U.toast(e.message, 'error'); }
+          });
+        };
+      });
+      list.querySelectorAll('[data-repair]').forEach((b) => {
+        b.onclick = () => {
+          U.confirmDialog("🧹 Réparer cette école ? (efface message, maintenance et mise à jour forcée de CETTE école uniquement — les autres ne sont pas touchées)", async () => {
+            try {
+              await action(b.dataset.repair, 'clear');
+              U.toast('École réparée — consignes effacées', 'success');
+              loadList(view);
+            } catch (e) { U.toast(e.message, 'error'); }
           });
         };
       });
