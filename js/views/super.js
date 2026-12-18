@@ -63,7 +63,7 @@
         const out = await res.json().catch(() => ({}));
         if (!res.ok || !out.ok) throw new Error(out.error || 'Clé refusée');
         sessionStorage.setItem(SS_KEY, key);
-        render(view);
+        renderDashboard(view);
       } catch (err) {
         U.toast('Console : ' + err.message, 'error');
       }
