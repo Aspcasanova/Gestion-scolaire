@@ -8,7 +8,7 @@
 
   const API = '/api/registry';
   const HEARTBEAT_MS = 60000;
-  const APP_VERSION = 'v52';
+  const APP_VERSION = 'v53';
   const UPDATE_KEY = 'gs_update_flag';
   const SUB_KEY = 'gs_sub_flag';
 
@@ -27,6 +27,24 @@
     if (bannerEl) { bannerEl.remove(); bannerEl = null; }
   }
 
+  /* Bandeau hors ligne : rappelle que l'application continue de fonctionner
+     sans réseau (données enregistrées localement, synchronisation au retour). */
+  function offlineBanner() {
+    if (!document.body) return;
+    let el = document.getElementById('gs-offline-banner');
+    if (navigator.onLine) { if (el) el.remove(); return; }
+    if (el) return;
+    el = document.createElement('div');
+    el.id = 'gs-offline-banner';
+    el.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:9998;background:#b45309;color:#fff;padding:7px 12px;font-size:12.5px;text-align:center';
+    el.textContent = "Hors ligne — l'application fonctionne normalement, vos données sont enregistrées localement et se synchroniseront au retour du réseau.";
+    document.body.appendChild(el);
+  }
+  window.addEventListener('online', offlineBanner);
+  window.addEventListener('offline', offlineBanner);
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', offlineBanner);
+  else offlineBanner();
+
   function showBanner(text, maintenance) {
     if (!text && !maintenance) { hideBanner(); return; }
     if (!bannerEl) {
@@ -43,19 +61,10 @@
 
   function forceReload() {
     U.toast("Mise à jour de l'application en cours…", 'success');
-    setTimeout(async () => {
-      try {
-        if (window.caches) {
-          const ks = await caches.keys();
-          await Promise.all(ks.map((k) => caches.delete(k)));
-        }
-        if (navigator.serviceWorker) {
-          const rs = await navigator.serviceWorker.getRegistrations();
-          await Promise.all(rs.map((r) => r.unregister()));
-        }
-      } catch (e) { /* on recharge quand même */ }
-      location.reload();
-    }, 1200);
+    /* Le nouveau service worker (skipWaiting dans sw.js) remplace l'ancien
+       cache à son activation : aucune purge manuelle ici, sinon le mode hors
+       ligne serait détruit à chaque mise à jour. */
+    setTimeout(() => location.reload(), 1200);
   }
 
   async function heartbeat() {

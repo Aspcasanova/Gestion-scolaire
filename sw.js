@@ -1,4 +1,4 @@
-const CACHE_NAME = "kalanko-v52";
+const CACHE_NAME = "kalanko-v53";
 const ASSETS = [
   './',
   './index.html',
@@ -60,16 +60,20 @@ self.addEventListener('fetch', (event) => {
   );
 
   if (isAppShell) {
-    /* Réseau d'abord : chaque rechargement prend la dernière version ;
-       le cache ne sert qu'en cas de perte de connexion (hors ligne). */
+    /* Cache d'abord (stale-while-revalidate) : l'application s'ouvre
+       instantanément, même sans connexion ; la mise à jour se télécharge en
+       arrière-plan et sera servie au prochain rechargement. */
     event.respondWith(
-      fetch(event.request).then((response) => {
-        if (response && response.status === 200) {
-          const clone = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
-        }
-        return response;
-      }).catch(() => caches.match(event.request).then((cached) => cached || caches.match('./index.html')))
+      caches.match(event.request).then((cached) => {
+        const network = fetch(event.request).then((response) => {
+          if (response && response.status === 200) {
+            const clone = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+          }
+          return response;
+        }).catch(() => cached || caches.match('./index.html'));
+        return cached || network;
+      })
     );
     return;
   }

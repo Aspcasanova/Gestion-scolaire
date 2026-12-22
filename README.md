@@ -171,3 +171,9 @@ Page cachée `#/seed` (tapez `kalanko.com/#/seed` dans la barre d'adresse, en é
 - **Nouvelle année scolaire** (Paramètres → « 🎓 Nouvelle année scolaire » ou `kalanko.com/#/annee`) : montée automatique de chaque classe vers la suivante, diplômés de fin de cycle (statut « Diplômé », exclus des effectifs actifs), redoublement général possible classe par classe. Archive cloud + téléchargement JSON de l'année avant validation ; totaux payés archivés dans la fiche de chaque élève ; notes, présences, paiements et conduite réinitialisés ; année, périodes et échéanciers décalés d'un an automatiquement. Réservé au promoteur et au directeur.
 - **Correction** : la page `#/seed` était bien déployée mais non chargée par `index.html` — corrigé (elle fonctionne désormais en ligne).
 - **Politique de confidentialité** : nouvelle page `confidentialite.html` (données d'élèves mineurs, stockage local + cloud, droits, contact), liée en bas de l'écran de connexion.
+
+### 📶 Mode hors ligne fiable (v53)
+- **Correction majeure** : la mise à jour automatique détruisait le cache et le service worker à chaque nouvelle version — l'application ne s'ouvrait plus sans connexion jusqu'à une longue re-visite en ligne. La mise à jour se fait maintenant proprement par le service worker (cache remplacé à l'activation, rien de détruit manuellement).
+- **Stratégie « cache d'abord »** : l'application s'ouvre instantanément depuis le cache, même sans réseau ; les mises à jour se téléchargent en arrière-plan et s'appliquent au rechargement suivant.
+- **Bandeau « Hors ligne »** : rappel discret que l'app fonctionne et que les données se synchroniseront au retour du réseau.
+- La toute première ouverture d'un poste doit se faire en ligne (installation du cache) ; ensuite le hors ligne est total.
