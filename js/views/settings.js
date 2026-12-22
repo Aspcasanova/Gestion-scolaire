@@ -25,6 +25,16 @@
             </div>
             <div class="form-actions"><button class="btn" type="submit">💾 Enregistrer</button></div>
           </form>
+          <div style="border-top:1px solid var(--border);margin-top:14px;padding-top:14px">
+            <label style="font-weight:600;font-size:13.5px">🖼️ Logo de l'école (facultatif)</label>
+            <p style="font-size:12px;color:var(--muted);margin:4px 0 8px">
+              Affiché sur l'interface et sur tous les documents : bulletins, reçus de paiement, reçus et bulletins de paie, cartes scolaires.</p>
+            <div style="display:flex;align-items:center;gap:12px">
+              ${db.settings.logo ? `<img src="${db.settings.logo}" alt="Logo" style="height:56px;border-radius:10px;object-fit:contain">` : '<span style="font-size:26px">🏫</span>'}
+              <button class="btn small secondary" id="btn-logo" type="button">${db.settings.logo ? '🔄 Changer le logo' : '🖼️ Choisir un logo'}</button>
+              ${db.settings.logo ? '<button class="btn small danger" id="btn-logo-del" type="button">✕ Retirer</button>' : ''}
+            </div>
+          </div>
         </div>
 
         <div class="card">
@@ -54,7 +64,7 @@
                 if (me.role === 'promoteur') return true;
                 return (u.schoolIds || []).some((id) => (me.schoolIds || []).includes(id));
               }).map((u) => `<tr>
-                <td><b>${U.esc(u.name)}</b></td>
+                <td>${u.photo ? `<img src="${u.photo}" alt="" class="avatar" style="margin-right:6px">` : ''}<b>${U.esc(u.name)}</b></td>
                 <td>@${U.esc(u.username)} ${u.googleEmail ? '<span class="badge ok" title="Connexion Google">G</span>' : '<span class="badge warn" title="Aucun email Google : connexion impossible">sans Google</span>'}${u.googleEmail ? `<br><small style="color:var(--muted)">${U.esc(u.googleEmail)}</small>` : ''}</td>
                 <td><span class="badge ${u.role === 'promoteur' ? 'warn' : u.role === 'directeur' ? 'info' : 'muted'}">${U.esc(App.ROLE_LABELS[u.role] || u.role)}</span></td>
                 <td style="white-space:normal;max-width:260px">${(u.schoolIds || []).length
@@ -181,6 +191,33 @@
       });
 
       const subBtn = view.querySelector('#btn-sub-contract');
+      const logoBtn = view.querySelector('#btn-logo');
+      if (logoBtn) logoBtn.onclick = () => {
+        const input = document.createElement('input');
+        input.type = 'file';
+        input.accept = 'image/*';
+        input.onchange = async () => {
+          const file = input.files[0];
+          if (!file) return;
+          try {
+            db.settings.logo = await U.imageDataUrl(file, 256);
+            DB.save();
+            U.toast('Logo enregistré — il apparaît sur l\'interface et les documents', 'success');
+            U.audit('Modification', 'Logo de l\'école mis à jour');
+            render();
+          } catch (err) { U.toast(err.message, 'error'); }
+        };
+        input.click();
+      };
+      const logoDel = view.querySelector('#btn-logo-del');
+      if (logoDel) logoDel.onclick = () => {
+        U.confirmDialog('Retirer le logo de l\'école (documents et interface sans logo) ?', () => {
+          delete db.settings.logo;
+          DB.save();
+          U.toast('Logo retiré', 'success');
+          render();
+        });
+      };
       if (subBtn) subBtn.onclick = () => App.contractModal(DB.activeSchoolId());
       const newYearBtn = view.querySelector('#btn-new-year');
       if (newYearBtn) newYearBtn.onclick = () => { location.hash = '#/annee'; };
@@ -192,8 +229,15 @@
           ? [['directeur', 'Directeur (peut créer des comptes et gérer plusieurs écoles)'], ['comptable', 'Comptable / Secrétaire'], ['enseignant', 'Enseignant'], ['surveillant', 'Surveillant']]
           : [['directeur', 'Directeur (peut créer des comptes et gérer son école)'], ['comptable', 'Comptable / Secrétaire'], ['enseignant', 'Enseignant'], ['surveillant', 'Surveillant']];
         const teachers = DB.load().teachers;
+        let photoData = u ? (u.photo || '') : '';
         const box = U.el(`<div>
           <form>
+            <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px">
+              <img id="user-photo-preview" src="${u && u.photo ? u.photo : ''}" alt="" style="height:52px;width:52px;border-radius:50%;object-fit:cover;border:1px solid var(--border);${u && u.photo ? '' : 'display:none'}">
+              <span id="user-photo-empty" style="font-size:26px;${u && u.photo ? 'display:none' : ''}">👤</span>
+              <button class="btn small secondary" type="button" id="btn-user-photo">${u && u.photo ? '🔄 Changer la photo' : '📷 Ajouter une photo (facultatif)'}</button>
+              ${u && u.photo ? '<button class="btn small danger" type="button" id="btn-user-photo-del">✕</button>' : ''}
+            </div>
             <div class="form-grid">
               ${U.fieldHTML('Nom complet *', `<input name="name" required value="${U.esc(u && u.name)}">`)}
               ${U.fieldHTML('Email Google (connexion) *', `<input name="googleEmail" type="email" required placeholder="nom@gmail.com" value="${U.esc(u && u.googleEmail || '')}">`)}
@@ -249,8 +293,10 @@
             googleEmail: gEmail,
             phone: (data.phone || '').trim(),
             salary: Number(data.salary) || 0,
-            role: data.role, schoolIds, linkId: data.linkId || null
+            role: data.role, schoolIds, linkId: data.linkId || null,
+            photo: photoData || undefined
           };
+          if (!photoData) record.photo = null;
           if (u) { Object.assign(u, record); if (u.pass) delete u.setupCode; U.toast('Utilisateur mis à jour', 'success'); U.audit('Modification', `Utilisateur @${record.username} (${record.name}) mis à jour`); }
           else {
             DB.createUser(record);
@@ -262,6 +308,33 @@
           render();
           if (!u) whatsappInvite(record);
         });
+        const photoBtn = box.querySelector('#btn-user-photo');
+        photoBtn.onclick = () => {
+          const input = document.createElement('input');
+          input.type = 'file';
+          input.accept = 'image/*';
+          input.onchange = async () => {
+            const file = input.files[0];
+            if (!file) return;
+            try {
+              photoData = await U.imageDataUrl(file, 200);
+              const prev = box.querySelector('#user-photo-preview');
+              prev.src = photoData; prev.style.display = '';
+              const empty = box.querySelector('#user-photo-empty');
+              if (empty) empty.style.display = 'none';
+              photoBtn.textContent = '🔄 Changer la photo';
+              U.toast('Photo prête — enregistrée avec l\'utilisateur', 'success');
+            } catch (err) { U.toast(err.message, 'error'); }
+          };
+          input.click();
+        };
+        const photoDel = box.querySelector('#btn-user-photo-del');
+        if (photoDel) photoDel.onclick = () => {
+          photoData = '';
+          box.querySelector('#user-photo-preview').style.display = 'none';
+          box.querySelector('#user-photo-empty').style.display = '';
+          photoBtn.textContent = '📷 Ajouter une photo (facultatif)';
+        };
         U.openModal(u ? 'Modifier l\'utilisateur' : 'Nouvel utilisateur', box);
       }
 

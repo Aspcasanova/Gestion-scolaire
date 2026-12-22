@@ -218,3 +218,9 @@ Page cachée `#/seed` (tapez `kalanko.com/#/seed` dans la barre d'adresse, en é
 - **Traces** : chaque versement est enregistré dans l'**historique des salaires** (nature, signature ✍️, payeur) et dans le **journal d'audit** de l'école.
 - **Bulletins de paie mensuels** : nouveau bouton « 📄 Bulletins de paie » — pour chaque membre payé ce mois : salaire de base, salaire versé, avances détaillées, total, reste à payer et signature numérique du payeur. Imprimable en un clic.
 - Les **reçus** affichent désormais la nature du versement et le bloc de signature numérique horodaté.
+
+### 🖼️ Logo de l'école et photos de profil (v61)
+- **Logo de l'école (facultatif)** : Paramètres → Établissement → « 🖼️ Choisir un logo ». Il apparaît alors sur l'interface (barre du haut, à la place de 🎓) et sur **tous les documents** : bulletins scolaires, reçus de paiement, reçus de salaire, bulletins de paie, cartes scolaires. Sans logo, tout reste comme avant.
+- **Photo de profil des utilisateurs (facultative)** : Paramètres → Utilisateurs → ✏️ → « 📷 Ajouter une photo ». L'avatar s'affiche dans la barre du haut et dans la liste des utilisateurs.
+- **Photos des élèves** : déjà disponibles (Cartes scolaires → 📷), maintenant aussi valorisées par le logo sur les cartes.
+- Les images sont automatiquement redimensionnées (logo 256 px, photos 200-240 px) pour ne pas alourdir le stockage local. Tout est facultatif : aucune image n'est obligatoire.

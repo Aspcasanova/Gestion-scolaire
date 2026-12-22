@@ -107,10 +107,10 @@
         </div>
       </div>
       <div class="card bulletin" style="max-width:480px">
-        <div class="bulletin-head">
+        <div class="bulletin-head${U.logoHTML() ? ' with-logo' : ''}">${U.logoHTML()}<div>
           <div class="school" style="font-size:15px">${U.esc(d.settings.schoolName)}</div>
           <div class="meta">${U.esc(d.settings.address)} — Tél : ${U.esc(d.settings.phone)}</div>
-        </div>
+        </div></div>
         <h4 style="text-align:center">REÇU DE PAIEMENT N° ${U.esc(p.receiptNo)}</h4>
         <div class="table-wrap" style="box-shadow:none"><table>
           <tbody>

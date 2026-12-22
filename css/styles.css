@@ -464,7 +464,7 @@ td .actions-cell { display: flex; gap: 6px; }
   background: linear-gradient(135deg, var(--card-primary) 78%, var(--card-secondary) 78%);
   color: #fff; padding: 11px 14px 9px; position: relative;
 }
-.idcard-school { font-weight: 800; font-size: 13.5px; text-transform: uppercase; letter-spacing: 0.4px; }
+.idcard-school { font-weight: 800; font-size: 13.5px; text-transform: uppercase; letter-spacing: 0.4px; display: flex; align-items: center; gap: 5px; justify-content: center; }
 .idcard-motto { font-size: 9.5px; opacity: 0.85; }
 .idcard-title {
   margin-top: 4px; display: inline-block;
@@ -522,3 +522,9 @@ td .actions-cell { display: flex; gap: 6px; }
   .card, .table-wrap { box-shadow: none; border: 1px solid #ccc; }
   .stat, .card { break-inside: avoid; }
 }
+
+/* Logo de l'école sur les documents (facultatif) */
+.doc-logo { width: auto; border-radius: 10px; object-fit: contain; }
+.bulletin-head.with-logo { display: flex; align-items: center; gap: 14px; text-align: left; }
+.bulletin-head.with-logo > div { flex: 1; }
+.avatar { height: 28px; width: 28px; border-radius: 50%; object-fit: cover; vertical-align: middle; }

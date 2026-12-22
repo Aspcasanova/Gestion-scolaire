@@ -342,7 +342,7 @@
         </div>
       </div>
       <div class="card bulletin">
-        <div class="bulletin-head">
+        <div class="bulletin-head${U.logoHTML() ? ' with-logo' : ''}">${U.logoHTML()}<div>
           <div class="school">${U.esc(d.settings.schoolName)}</div>
           <div class="meta">${U.esc(d.settings.motto)} — ${U.esc(d.settings.address)} — Tél : ${U.esc(d.settings.phone)}</div>
           <div class="meta">Année scolaire ${U.esc(d.settings.year)}</div>

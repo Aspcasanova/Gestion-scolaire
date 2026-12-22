@@ -44,7 +44,12 @@
     enseignant: 'Enseignant', surveillant: 'Surveillant'
   };
 
-  function currentUser() { return DB.getSession(); }
+  function currentUser() {
+    const sess = DB.getSession();
+    if (!sess) return null;
+    const rec = DB.users().find((x) => x.username === sess.username);
+    return rec ? Object.assign({}, sess, { photo: rec.photo || '' }) : sess;
+  }
 
   function allowedSchools() {
     return DB.allowedSchools(currentUser());
@@ -463,10 +468,10 @@
     const wrap = document.getElementById('app');
     wrap.innerHTML = `
       <header class="app-header">
-        <div class="brand"><span class="emoji">🎓</span><span class="name">${U.esc(schoolName(user.activeSchoolId))}</span></div>
+        <div class="brand">${d.settings.logo ? `<img src="${d.settings.logo}" alt="" style="height:30px;width:auto;border-radius:8px;object-fit:contain">` : '<span class="emoji">🎓</span>'}<span class="name">${U.esc(schoolName(user.activeSchoolId))}</span></div>
         <div class="spacer"></div>
         ${switcher}
-        <span class="user-chip">${U.esc(user.name)} · ${ROLE_LABELS[user.role] || user.role}</span>
+        <span class="user-chip">${user.photo ? `<img src="${user.photo}" alt="" style="height:24px;width:24px;border-radius:50%;object-fit:cover;vertical-align:-6px;margin-right:4px">` : ''}${U.esc(user.name)} · ${ROLE_LABELS[user.role] || user.role}</span>
         <button class="icon-btn" id="btn-logout" title="Déconnexion">⏻</button>
       </header>
       ${(user.role === 'promoteur' || user.role === 'directeur') ? subBannerHTML(DB.subscription(user.activeSchoolId)) : ''}

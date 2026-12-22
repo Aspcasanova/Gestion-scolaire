@@ -118,10 +118,10 @@
         </div>
       </div>
       <div class="card bulletin" style="max-width:480px">
-        <div class="bulletin-head">
+        <div class="bulletin-head${U.logoHTML() ? ' with-logo' : ''}">${U.logoHTML()}<div>
           <div class="school" style="font-size:15px">${U.esc(d.settings.schoolName)}</div>
           <div class="meta">${U.esc(d.settings.address)} — Tél : ${U.esc(d.settings.phone)}</div>
-        </div>
+        </div></div>
         <h4 style="text-align:center">${s.payType === 'avance' ? 'REÇU D\'AVANCE SUR SALAIRE' : 'REÇU DE PAIEMENT DE SALAIRE'} N° ${U.esc(s.receiptNo)}</h4>
         <div class="table-wrap" style="box-shadow:none"><table>
           <tbody>
@@ -180,10 +180,10 @@
         const salTotal = salaries.reduce((a, s) => a + s.amount, 0);
         const advTotal = advances.reduce((a, s) => a + s.amount, 0);
         return `<div class="card bulletin" style="max-width:640px;margin-bottom:18px;page-break-inside:avoid">
-          <div class="bulletin-head">
+          <div class="bulletin-head${U.logoHTML() ? ' with-logo' : ''}">${U.logoHTML()}<div>
             <div class="school" style="font-size:15px">${U.esc(d.settings.schoolName)}</div>
             <div class="meta">${U.esc(d.settings.address)} — Tél : ${U.esc(d.settings.phone)}</div>
-          </div>
+          </div></div>
           <h4 style="text-align:center">BULLETIN DE PAIE — ${U.esc(month)}</h4>
           <p style="text-align:center;margin:-4px 0 10px;font-size:13px"><b>${U.esc(r.person.name)}</b> — ${U.esc(r.person.position)}</p>
           <div class="table-wrap" style="box-shadow:none"><table>

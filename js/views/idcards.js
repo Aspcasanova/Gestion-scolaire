@@ -42,7 +42,7 @@
     const back = showBack ? `
       <div class="idcard back" style="--card-primary:${colors.primary};--card-secondary:${colors.secondary}">
         <div class="idcard-band">
-          <div class="idcard-school">${U.esc(DB.load().settings.schoolName)}</div>
+          <div class="idcard-school">${U.logoHTML(20)}${U.esc(DB.load().settings.schoolName)}</div>
           <div class="idcard-title">VERSO</div>
         </div>
         <div class="idcard-body" style="display:block;padding:10px 14px 4px">
@@ -59,7 +59,7 @@
       <div class="idcard-pair" data-student="${st.id}">
         <div class="idcard" style="--card-primary:${colors.primary};--card-secondary:${colors.secondary}">
         <div class="idcard-band">
-          <div class="idcard-school">${U.esc(DB.load().settings.schoolName)}</div>
+          <div class="idcard-school">${U.logoHTML(20)}${U.esc(DB.load().settings.schoolName)}</div>
           <div class="idcard-motto">${U.esc(DB.load().settings.motto || '')}</div>
           <div class="idcard-title">CARTE D'IDENTITÉ SCOLAIRE</div>
         </div>

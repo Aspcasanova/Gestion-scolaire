@@ -508,6 +508,37 @@
     ];
   }
 
+
+  /* ---------- Images : logo de l'école et photos (facultatives) ---------- */
+  function imageDataUrl(file, maxPx, quality) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          const ratio = Math.min(maxPx / img.width, maxPx / img.height, 1);
+          canvas.width = Math.max(1, Math.round(img.width * ratio));
+          canvas.height = Math.max(1, Math.round(img.height * ratio));
+          canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+          resolve(canvas.toDataURL('image/jpeg', quality || 0.82));
+        };
+        img.onerror = () => reject(new Error('Image illisible'));
+        img.src = reader.result;
+      };
+      reader.onerror = () => reject(new Error('Fichier illisible'));
+      reader.readAsDataURL(file);
+    });
+  }
+
+  /* Logo de l'école sur les documents (facultatif : chaîne vide si absent) */
+  function logoHTML(px) {
+    const d = DB.load();
+    return d.settings && d.settings.logo
+      ? `<img src="${d.settings.logo}" alt="Logo" class="doc-logo" style="height:${px || 56}px">`
+      : '';
+  }
+
   /* ---------- Cloisonnement : classes visibles selon le rôle ---------- */
   function allowedClasses() {
     const d = DB.load();
@@ -646,7 +677,7 @@
     evalsFor, addEval, removeEval, renameEval,
     expectedForStudent, paidForStudent, monthKey, barcode39, attendanceInPeriod,
     conductFor, termPeriod, receiptsTotal, salariesTotal, expensesTotal, treasuryBalance,
-    staffById, allStaff, allowedClasses, parseCSV, pickField, parseDateFR,
+    staffById, allStaff, allowedClasses, parseCSV, pickField, parseDateFR, imageDataUrl, logoHTML,
     normKey, csvEscape, downloadFile, paymentReminder, openWhatsApp, guardWrite, audit,
     scheduleOfClass, aidForStudent, aidLabel, dueForStudent, nextTranche, overdueForStudent, paymentStatus, lateDays, aidRate, fullDueBase
   };
