@@ -3,7 +3,7 @@
   "short_name": "Gestion Scolaire",
   "description": "Application de gestion scolaire pour écoles privées au Mali : élèves, notes, bulletins, présences, paiements, emploi du temps.",
   "lang": "fr",
-  "start_url": "./index.html",
+  "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait-primary",
@@ -16,7 +16,7 @@
     { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
   ],
   "shortcuts": [
-    { "name": "Appel (présences)", "url": "./index.html#/presences", "icons": [{ "src": "icons/icon.svg", "sizes": "any" }] },
-    { "name": "Encaisser un paiement", "url": "./index.html#/paiements", "icons": [{ "src": "icons/icon.svg", "sizes": "any" }] }
+    { "name": "Appel (présences)", "url": "./#/presences", "icons": [{ "src": "icons/icon.svg", "sizes": "any" }] },
+    { "name": "Encaisser un paiement", "url": "./#/paiements", "icons": [{ "src": "icons/icon.svg", "sizes": "any" }] }
   ]
 }

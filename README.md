@@ -185,3 +185,8 @@ Page cachée `#/seed` (tapez `kalanko.com/#/seed` dans la barre d'adresse, en é
 ### 🧭 Fiabilité générale (v55)
 - **Correction** : la liste des matières affichait « coef. undefined » pour les matières créées sans coefficient (données de démonstration). Le générateur de données de test attribue maintenant des coefficients réalistes à chaque matière, et l'affichage retombe sur 1 par défaut pour les données plus anciennes.
 - **Audit complet** : les 16 vues de l'application ont été rendues automatiquement avec des données réelles (aucun « undefined », aucun « NaN », aucune exception), tous les boutons ont un gestionnaire, et tous les scripts chargés par `index.html` sont bien mis en cache par le service worker.
+
+### 📶 Lancement hors ligne réparé (v56)
+- **Correction majeure** : l'application installée (icône sur le bureau) ne s'ouvrait plus sans connexion (« Ce site est inaccessible — ERR_FAILED »). Cause : la PWA démarrait sur `/index.html`, une adresse que Cloudflare redirige automatiquement vers `/`, et cette redirection faisait échouer silencieusement la mise en cache hors ligne.
+- L'application démarre maintenant directement sur `/` (aucune redirection), le pré-cachage tolère un fichier en échec sans se vider entièrement, et en dernier recours le service worker sert toujours la page d'accueil depuis le cache.
+- **À faire une fois en ligne** : ouvrir l'application, recharger 2 fois (vérifier « Version v56 » en bas de l'écran de connexion), puis tester en coupant le Wi-Fi : l'icône du bureau doit maintenant ouvrir l'application normalement. Si l'icône du bureau échoue encore une fois, la supprimer et la recréer depuis Chrome (menu ⋮ → Installer l'application).

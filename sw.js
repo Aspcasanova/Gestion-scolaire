@@ -1,7 +1,6 @@
-const CACHE_NAME = "kalanko-v55";
+const CACHE_NAME = "kalanko-v56";
 const ASSETS = [
   './',
-  './index.html',
   './manifest.json',
   './css/styles.css',
   './js/db.js',
@@ -38,7 +37,11 @@ const ASSETS = [
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS)).then(() => self.skipWaiting())
+    /* Un asset en échec (404, redirection Cloudflare…) ne doit plus faire
+       échouer tout le pré-cachage : le cache reste utilisable hors ligne. */
+    caches.open(CACHE_NAME).then((cache) =>
+      Promise.allSettled(ASSETS.map((a) => cache.add(a)))
+    ).then(() => self.skipWaiting())
   );
 });
 
@@ -59,22 +62,24 @@ self.addEventListener('fetch', (event) => {
   const isAppShell = url.origin === self.location.origin && (
     url.pathname === '/' || url.pathname === '/index.html' ||
     url.pathname.startsWith('/js/') || url.pathname.startsWith('/css/') ||
-    url.pathname === '/sw.js' || url.pathname === '/manifest.json'
+    url.pathname === '/sw.js' || url.pathname === '/manifest.json' ||
+    event.request.mode === 'navigate'
   );
 
   if (isAppShell) {
     /* Cache d'abord (stale-while-revalidate) : l'application s'ouvre
        instantanément, même sans connexion ; la mise à jour se télécharge en
-       arrière-plan et sera servie au prochain rechargement. */
+       arrière-plan et sera servie au prochain rechargement.
+       Filet de sécurité : sans cache ni réseau, on sert la page d'accueil '/'. */
     event.respondWith(
       caches.match(event.request).then((cached) => {
         const network = fetch(event.request).then((response) => {
-          if (response && response.status === 200) {
+          if (response && response.status === 200 && !response.redirected) {
             const clone = response.clone();
             caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
           }
           return response;
-        }).catch(() => cached || caches.match('./index.html'));
+        }).catch(() => cached || caches.match('./'));
         return cached || network;
       })
     );
@@ -89,7 +94,7 @@ self.addEventListener('fetch', (event) => {
           caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
         }
         return response;
-      }).catch(() => cached || caches.match('./index.html'));
+      }).catch(() => cached || caches.match('./'));
       return cached || network;
     })
   );
