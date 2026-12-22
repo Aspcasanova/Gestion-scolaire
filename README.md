@@ -196,3 +196,11 @@ Page cachée `#/seed` (tapez `kalanko.com/#/seed` dans la barre d'adresse, en é
 - **Écran de connexion** : une seule entrée discrète, « 🛰️ Console Super ». Le Portail Super Admin reste accessible par `kalanko.com/#/admin` et depuis le bouton « 🛡️ Installation » de la Console.
 - **ID client Google** : le formulaire refuse désormais une valeur qui ne se termine pas par `.apps.googleusercontent.com` (évite les erreurs de collage, notamment de coller le fichier « client secret » complet).
 - **Rappel sécurité** : seul l'ID client Google est utilisé par l'application. Le fichier « client secret » téléchargé de la console Google ne doit jamais être collé dans l'application ni partagé ; il peut être supprimé après avoir copié l'ID client.
+
+### 🔑 Connexion uniquement par Google (v58)
+- **Écran « Se connecter »** : uniquement le bouton Google. La connexion par identifiant/mot de passe est retirée. Seuls les emails autorisés peuvent se connecter — les autres reçoivent un refus clair.
+- **Qui autorise ?** Le promoteur ou le directeur crée chaque compte dans **Paramètres → Utilisateurs** : nom, **email Google (obligatoire)**, rôle (directeur, comptable, enseignant, surveillant), établissements. Modifier le rôle = ✏️ ; **révoquer l'accès = 🗑️** (suppression du compte).
+- **Inscription « Créer une école »** : le compte promoteur/directeur est désormais lié à l'email Google renseigné (plus de mot de passe) — la connexion se fait ensuite avec Google.
+- **Invitation WhatsApp** : le message indique désormais à l'utilisateur de se connecter avec son compte Google autorisé.
+- **Attention** : les anciens comptes créés sans email Google (identifiant + mot de passe) ne peuvent plus se connecter. Le promoteur ouvre Paramètres → Utilisateurs → ✏️ et renseigne leur email Google pour les rendre à nouveau accessibles.
+- La toute première activation de la connexion Google reste dans le Portail Super Admin (`kalanko.com/#/admin`), une seule fois ; l'écran de connexion propose le bouton d'activation quand elle n'est pas encore faite.

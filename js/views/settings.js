@@ -55,7 +55,7 @@
                 return (u.schoolIds || []).some((id) => (me.schoolIds || []).includes(id));
               }).map((u) => `<tr>
                 <td><b>${U.esc(u.name)}</b></td>
-                <td>@${U.esc(u.username)} ${u.googleEmail ? '<span class="badge ok" title="Connexion Google">G</span>' : ''}</td>
+                <td>@${U.esc(u.username)} ${u.googleEmail ? '<span class="badge ok" title="Connexion Google">G</span>' : '<span class="badge warn" title="Aucun email Google : connexion impossible">sans Google</span>'}${u.googleEmail ? `<br><small style="color:var(--muted)">${U.esc(u.googleEmail)}</small>` : ''}</td>
                 <td><span class="badge ${u.role === 'promoteur' ? 'warn' : u.role === 'directeur' ? 'info' : 'muted'}">${U.esc(App.ROLE_LABELS[u.role] || u.role)}</span></td>
                 <td style="white-space:normal;max-width:260px">${(u.schoolIds || []).length
                   ? (u.schoolIds || []).map((id) => U.esc(App.schoolName(id))).join(', ')
@@ -196,10 +196,8 @@
           <form>
             <div class="form-grid">
               ${U.fieldHTML('Nom complet *', `<input name="name" required value="${U.esc(u && u.name)}">`)}
-              ${U.fieldHTML('Email Google (connexion en 1 clic)', `<input name="googleEmail" type="email" placeholder="nom@gmail.com" value="${U.esc(u && u.googleEmail || '')}">`)}
-              ${U.fieldHTML('Identifiant (auto si email Google)', `<input name="username" autocomplete="off" placeholder="auto" value="${U.esc(u && u.username)}">`)}
-              ${U.fieldHTML(u ? 'Mot de passe (vide = inchangé)' : 'Mot de passe (vide = invitation WhatsApp)', `<input name="pass" type="text" placeholder="${u ? '••••••' : 'Laisser vide si email Google'}" value="${u ? U.esc(u.pass || '') : ''}">`)}
-              ${U.fieldHTML('Numéro WhatsApp (pour l\'invitation)', `<input name="phone" type="tel" placeholder="ex. 76 00 00 00 ou 223 76 00 00 00" value="${U.esc(u && u.phone || '')}">`)}
+              ${U.fieldHTML('Email Google (connexion) *', `<input name="googleEmail" type="email" required placeholder="nom@gmail.com" value="${U.esc(u && u.googleEmail || '')}">`)}
+              ${U.fieldHTML('Numéro WhatsApp', `<input name="phone" type="tel" placeholder="ex. 76 00 00 00 ou 223 76 00 00 00" value="${U.esc(u && u.phone || '')}">`)}
               ${U.fieldHTML('Salaire mensuel (FCFA) — pour le rôle Directeur', `<input name="salary" type="number" min="0" step="5000" placeholder="ex. 250000" value="${u && u.salary ? u.salary : ''}">`)}
               ${U.fieldHTML('Rôle', `<select name="role">
                   ${roleOptions.map(([v, l]) => `<option value="${v}" ${u && u.role === v ? 'selected' : ''}>${l}</option>`).join('')}
@@ -236,72 +234,57 @@
           const schoolIds = fd.getAll('school');
           if (!schoolIds.length) { U.toast('Sélectionnez au moins un établissement', 'error'); return; }
           const gEmail = String(data.googleEmail || '').trim().toLowerCase();
-          const username = String(data.username || (gEmail ? gEmail.split('@')[0] : '')).trim();
-          if (!username) { U.toast('Renseignez un identifiant ou un email Google', 'error'); return; }
+          if (!gEmail) { U.toast("L'email Google est obligatoire : la connexion se fait uniquement avec Google", 'error'); return; }
+          let username = gEmail.split('@')[0].replace(/[^a-z0-9._-]/g, '') || 'user';
           if (DB.users().some((x) => x.username === username && (!u || x.id !== u.id))) {
-            U.toast('Cet identifiant existe déjà', 'error');
-            return;
+            username = username + Math.floor(Math.random() * 90 + 10);
           }
-          if (gEmail && DB.users().some((x) => String(x.googleEmail || '').toLowerCase() === gEmail && (!u || x.id !== u.id))) {
+          if (DB.users().some((x) => String(x.googleEmail || '').toLowerCase() === gEmail && (!u || x.id !== u.id))) {
             U.toast('Cet email Google est déjà rattaché à un autre compte', 'error');
             return;
           }
-          let setupCode = null;
-          let pendingInvite = false;
-          if (!u) {
-            if (data.pass || gEmail) {
-              setupCode = null;
-            } else {
-              setupCode = String(Math.floor(100000 + Math.random() * 900000));
-              pendingInvite = true;
-            }
-          }
           const record = {
             name: data.name, username,
-            pass: u ? (data.pass || u.pass) : (data.pass || ''),
+            pass: u ? u.pass : '',
             googleEmail: gEmail,
             phone: (data.phone || '').trim(),
             salary: Number(data.salary) || 0,
             role: data.role, schoolIds, linkId: data.linkId || null
           };
-          if (setupCode) record.setupCode = setupCode;
           if (u) { Object.assign(u, record); if (u.pass) delete u.setupCode; U.toast('Utilisateur mis à jour', 'success'); U.audit('Modification', `Utilisateur @${record.username} (${record.name}) mis à jour`); }
           else {
             DB.createUser(record);
-            U.toast('Utilisateur ajouté', 'success');
-            U.audit('Création', `Utilisateur @${record.username} (${record.name}) créé${record.setupCode ? ' — invitation WhatsApp' : ''}`);
+            U.toast('Utilisateur ajouté — il se connecte avec son compte Google', 'success');
+            U.audit('Création', `Utilisateur @${record.username} (${record.name}) créé — connexion Google (${gEmail})`);
           }
           DB.savePlatform();
           U.closeModal();
           render();
-          if (pendingInvite) whatsappInvite(record, setupCode);
+          if (!u) whatsappInvite(record);
         });
         U.openModal(u ? 'Modifier l\'utilisateur' : 'Nouvel utilisateur', box);
       }
 
-      /* Invitation WhatsApp : l'utilisateur définit lui-même son mot de passe */
-      function whatsappInvite(record, code) {
+      /* Invitation WhatsApp : l'utilisateur se connecte avec son compte Google autorisé */
+      function whatsappInvite(record) {
         const roleLabels = { directeur: 'Directeur', comptable: 'Comptable', enseignant: 'Enseignant', surveillant: 'Surveillant', promoteur: 'Promoteur' };
         const appUrl = location.origin + location.pathname;
         const schoolName = record.schoolIds && record.schoolIds.length ? App.schoolName(record.schoolIds[0]) : '';
         const msg = `🎓 *Kalanko Écoles${schoolName ? ' — ' + schoolName : ''}*\n\n` +
           `Bonjour ${record.name}, votre compte *${roleLabels[record.role] || record.role}* a été créé.\n\n` +
           `📲 Ouvrez l'application : ${appUrl}\n` +
-          `👤 Identifiant : ${record.username}\n` +
-          `🔑 Code d'activation : *${code}*\n\n` +
-          `Saisissez votre identifiant sur l'écran de connexion : l'app vous demandera ce code pour définir votre mot de passe.`;
+          `📧 Connectez-vous avec votre compte Google : *${record.googleEmail}*\n\n` +
+          `Sur l'écran de connexion, cliquez sur « Se connecter avec Google » et choisissez ce compte.`;
         const digits = (record.phone || '').replace(/\D/g, '');
         const wa = 'https://wa.me/' + digits + '?text=' + encodeURIComponent(msg);
         const box = U.el(`<div>
           <p style="font-size:13.5px;margin-bottom:10px">
-            Compte créé <b>sans mot de passe</b>. Envoyez l'invitation sur WhatsApp :
-            l'utilisateur définira son mot de passe avec le code d'activation.
+            Compte créé <b>sans mot de passe</b> : la connexion se fait avec le compte Google indiqué.
+            Envoyez l'invitation sur WhatsApp :
           </p>
           <div class="field"><label>Message d'invitation</label>
             <textarea readonly rows="9" id="wa-msg" style="width:100%;padding:10px;border:1px solid var(--border);border-radius:10px;font-size:13px;font-family:inherit">${U.esc(msg)}</textarea>
           </div>
-          <p style="font-size:13px">Code d'activation : <b style="font-size:16px;letter-spacing:2px">${code}</b>
-            ${digits ? '' : '— <span style="color:var(--danger)">numéro WhatsApp manquant : copiez le message</span>'}</p>
           <div class="form-actions">
             ${digits ? `<a class="btn" href="${wa}" target="_blank" rel="noopener">📤 Envoyer sur WhatsApp</a>` : ''}
             <button class="btn secondary" type="button" data-copy>📋 Copier le message</button>

@@ -60,16 +60,6 @@
   function renderLogin() {
     const wrap = document.getElementById('app');
     const hasGoogle = !!U.Google.clientId();
-    const firstRun = DB.users().length === 0;
-    const passFields = `
-              <div class="field" style="margin-bottom:10px">
-                <label>Identifiant</label>
-                <input name="username" autocomplete="username" required>
-              </div>
-              <div class="field" style="margin-bottom:14px">
-                <label>Mot de passe</label>
-                <input name="pass" type="password" autocomplete="current-password" required>
-              </div>`;
     wrap.innerHTML = `
       <div class="login-screen">
         <div class="login-card">
@@ -99,46 +89,26 @@
                 <label>Nom complet *</label>
                 <input name="responsible" required placeholder="M./Mme …">
               </div>
-              <div class="form-grid">
-                <div class="field" style="margin-bottom:10px"><label>Identifiant *</label>
-                  <input name="username" required autocomplete="username"></div>
-                <div class="field" style="margin-bottom:14px"><label>Mot de passe * (4 caractères min.)</label>
-                  <input name="pass" type="password" required minlength="4" autocomplete="new-password"></div>
+              <div class="field" style="margin-bottom:14px">
+                <label>Email Google (Gmail) * — servira à se connecter</label>
+                <input name="googleEmail" type="email" required placeholder="vous@gmail.com">
               </div>
               <button class="btn" style="width:100%;justify-content:center">🏫 Créer mon école et mon compte</button>
             </form>
           </div>
 
           <div id="panel-connexion">
-            ${firstRun ? `
-            <p style="text-align:center;margin:8px 0">
-              <a href="#" id="first-run-toggle" style="font-size:12px;color:var(--muted)">⚙️ Première installation sur cet appareil — créer le compte propriétaire</a>
-            </p>
-            <form id="first-run-form" style="display:none">
-                <div class="field" style="margin-bottom:10px">
-                  <label>Nom complet</label><input name="name" required placeholder="M./Mme …">
-                </div>
-                <div class="field" style="margin-bottom:10px">
-                  <label>Identifiant</label><input name="username" required autocomplete="username">
-                </div>
-                <div class="field" style="margin-bottom:14px">
-                  <label>Mot de passe (4 caractères minimum)</label><input name="pass" type="password" required minlength="4" autocomplete="new-password">
-                </div>
-                <button class="btn" style="width:100%;justify-content:center">Créer le compte propriétaire</button>
-            </form>` : (hasGoogle ? `
+            ${hasGoogle ? `
+            <p style="text-align:center;font-size:12.5px;color:var(--muted);margin:6px 0">
+              Connexion uniquement par Google, avec un email autorisé par le promoteur ou le directeur.</p>
             <div id="gsi-login" style="display:flex;justify-content:center;margin:10px 0"></div>
-            <p style="text-align:center;font-size:12.5px;color:var(--muted)">
-              Connectez-vous avec le compte Google rattaché par le promoteur.
-            </p>
-            <p style="text-align:center;margin:6px 0">
-              <a href="#" id="toggle-form" style="font-size:12px;color:var(--muted)">Utiliser un identifiant / code d'activation</a>
-            </p>
-            <form id="login-form" style="display:none">${passFields}
-              <button class="btn" style="width:100%;justify-content:center">Se connecter</button>
-            </form>` : `
-            <form id="login-form">${passFields}
-              <button class="btn" style="width:100%;justify-content:center">Se connecter</button>
-            </form>`)}
+            <p style="text-align:center;font-size:12px;color:var(--muted);margin-top:8px">
+              Pas encore autorisé ? Demandez au promoteur de créer votre compte<br>(Paramètres → Utilisateurs : email Google + rôle).</p>
+            ` : `
+            <p style="text-align:center;font-size:12.5px;color:var(--muted);margin:10px 0">
+              La connexion Google n'est pas encore activée sur la plateforme (activation une seule fois).</p>
+            <p style="text-align:center"><a class="btn secondary" href="#/admin" style="text-decoration:none">⚙️ Activer la connexion Google</a></p>
+            `}
           </div>
           <p style="text-align:center;margin:6px 0 0"><a href="#/super" style="font-size:12px;color:var(--muted)">🛰️ Console Super</a></p>
           <p style="text-align:center;margin:8px 0 0;font-size:11px;color:var(--muted)">Version ${U.Remote ? U.Remote.APP_VERSION : '?'} · <a href="/confidentialite.html" target="_blank" rel="noopener" style="color:var(--muted)">Politique de confidentialité</a></p>
@@ -162,25 +132,26 @@
       e.preventDefault();
       const fd = new FormData(e.target);
       const school = String(fd.get('schoolName') || '').trim();
-      const username = String(fd.get('username') || '').trim();
-      const pass = String(fd.get('pass') || '');
+      const gEmail = String(fd.get('googleEmail') || '').trim().toLowerCase();
       const role = fd.get('role') === 'directeur' ? 'directeur' : 'promoteur';
-      if (!school || !username) { U.toast("Nom de l'école et identifiant requis", 'error'); return; }
-      if (pass.length < 4) { U.toast('Mot de passe : 4 caractères minimum', 'error'); return; }
-      if (DB.users().some((u) => u.username === username)) {
-        U.toast('Cet identifiant existe déjà sur cet appareil — choisissez-en un autre', 'error');
+      if (!school || !gEmail) { U.toast("Nom de l'école et email Google requis", 'error'); return; }
+      if (DB.users().some((u) => String(u.googleEmail || '').toLowerCase() === gEmail)) {
+        U.toast('Cet email Google a déjà un compte — utilisez « Se connecter »', 'error');
         return;
       }
+      const username = gEmail.split('@')[0].replace(/[^a-z0-9._-]/g, '') || 'user';
+      const unique = DB.users().every((u) => u.username !== username) ? username : username + Math.floor(Math.random() * 90 + 10);
       const id = DB.createSchool({
         name: school,
         address: String(fd.get('city') || '').trim()
       });
       DB.createUser({
-        name: String(fd.get('responsible') || '').trim() || username,
-        username, pass, role, schoolIds: [id], linkId: null
+        name: String(fd.get('responsible') || '').trim() || unique,
+        username: unique, pass: '', role, schoolIds: [id], linkId: null,
+        googleEmail: gEmail
       });
-      const user = DB.users().find((u) => u.username === username);
-      DB.audit('Création', `Inscription : école « ${school} » créée avec le compte @${username} (${role}) — essai 2 mois`);
+      const user = DB.users().find((u) => u.googleEmail === gEmail);
+      DB.audit('Création', `Inscription : école « ${school} » créée avec le compte ${gEmail} (${role}) — essai 2 mois`);
       DB.setSession(user, id);
       const sess = DB.getSession();
       mySessionToken = sess ? sess.token : null;
@@ -190,64 +161,12 @@
       U.toast('École créée — configurez votre établissement (essai gratuit de 2 mois)', 'success');
     });
 
-    const firstRunForm = wrap.querySelector('#first-run-form');
-    if (firstRunForm) firstRunForm.addEventListener('submit', (e) => {
-      e.preventDefault();
-      const fd = new FormData(e.target);
-      const pass = String(fd.get('pass'));
-      if (pass.length < 4) { U.toast('Mot de passe : 4 caractères minimum', 'error'); return; }
-      DB.createUser({
-        name: String(fd.get('name')).trim(),
-        username: String(fd.get('username')).trim(),
-        pass, role: 'promoteur', schoolIds: [], linkId: null
-      });
-      const user = DB.users().find((u) => u.username === String(fd.get('username')).trim());
-      DB.audit('Création', `Compte propriétaire créé (@${user.username}) — première installation`);
-      DB.setSession(user, null);
-      const sess = DB.getSession();
-      mySessionToken = sess ? sess.token : null;
-      startSessionWatcher();
-      renderApp();
-      navigate('etablissements');
-      U.toast('Compte propriétaire créé — créez votre premier établissement', 'success');
-    });
-
-    const loginForm = wrap.querySelector('#login-form');
-    if (loginForm) loginForm.addEventListener('submit', (e) => {
-      e.preventDefault();
-      const fd = new FormData(e.target);
-      const username = String(fd.get('username')).trim();
-      const pending = DB.users().find(
-        (u) => u.username === username && !u.pass && u.setupCode
-      );
-      if (pending) { renderActivate(pending); return; }
-      const user = DB.users().find(
-        (u) => u.username === username && u.pass === String(fd.get('pass'))
-      );
-      if (!user) { U.toast('Identifiant ou mot de passe incorrect', 'error'); return; }
-      finishLogin(user);
-    });
-
     const gsiMount = wrap.querySelector('#gsi-login');
     if (gsiMount) {
       U.Google.button(gsiMount, (payload) => googleLogin(payload)).catch((err) => {
         gsiMount.innerHTML = `<p style="font-size:12.5px;color:var(--muted);text-align:center">${U.esc(err.message)}</p>`;
-        const f = wrap.querySelector('#login-form');
-        if (f) f.style.display = '';
       });
     }
-    const toggle = wrap.querySelector('#toggle-form');
-    if (toggle) toggle.onclick = (e) => {
-      e.preventDefault();
-      const f = wrap.querySelector('#login-form');
-      f.style.display = f.style.display === 'none' ? '' : 'none';
-    };
-    const firstRunToggle = wrap.querySelector('#first-run-toggle');
-    if (firstRunToggle) firstRunToggle.onclick = (e) => {
-      e.preventDefault();
-      const f = wrap.querySelector('#first-run-form');
-      f.style.display = f.style.display === 'none' ? '' : 'none';
-    };
     showPanel('con');
   }
 
@@ -278,7 +197,7 @@
     }
     const user = DB.users().find((u) => String(u.googleEmail || '').toLowerCase() === email);
     if (!user) {
-      U.toast(`Compte Google non reconnu (${email}). Demandez au promoteur de rattacher votre email.`, 'error');
+      U.toast(`Compte Google non reconnu (${email}). Le promoteur ou le directeur doit créer votre compte (Paramètres → Utilisateurs).`, 'error');
       return;
     }
     if (!user.pass && user.setupCode) { renderActivate(user); return; }
