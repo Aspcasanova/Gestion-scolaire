@@ -205,7 +205,8 @@ Page cachée `#/seed` (tapez `kalanko.com/#/seed` dans la barre d'adresse, en é
 - **Attention** : les anciens comptes créés sans email Google (identifiant + mot de passe) ne peuvent plus se connecter. Le promoteur ouvre Paramètres → Utilisateurs → ✏️ et renseigne leur email Google pour les rendre à nouveau accessibles.
 - La toute première activation de la connexion Google reste dans le Portail Super Admin (`kalanko.com/#/admin`), une seule fois ; l'écran de connexion propose le bouton d'activation quand elle n'est pas encore faite.
 
-### 🧪 École de démonstration Kariba (v59)
+### 🧪 École de démonstration Kariba (v59 — retirée de l'interface en v67)
+- **v67** : le bouton « Charger l'école de démonstration » a été retiré de l'écran de connexion (production propre). La fonction reste disponible uniquement pour les tests automatisés.
 - **Nouveau bouton sur l'écran de connexion** : « 🧪 Charger l'école de démonstration (Kariba) ». Après confirmation explicite, il efface **toutes** les données de l'application sur l'appareil (écoles, comptes, données de test comme Djiguiya) puis charge l'école **Complexe Scolaire Kariba** (Badalabougou, Bamako) avec :
   - un **compte démo** « Compte Démo » (directeur, connexion immédiate sans mot de passe),
   - **toutes les données simulées** pour un vrai test visuel : 9 classes (1ʳᵉ → 9ᵉ avec DEF), 8 matières avec coefficients, 10 enseignants + personnel administratif, 108 élèves, notes T1 complètes et T2 en cours, bulletins, présences des 12 derniers jours, paiements avec échéanciers (à jour, retards, bourses), salaires, décaissements, emploi du temps complet.
