@@ -250,7 +250,7 @@
       view.querySelectorAll('[data-xdel]').forEach((b) => {
         b.onclick = () => {
           const x = d.expenses.find((e) => e.id === b.dataset.xdel);
-          U.confirmDialog(`Supprimer le décaissement « ${x.label} » (${U.fcfa(x.amount)}) ? Le solde sera recalculé.`, () => {
+          U.guardDanger(`Supprimer le décaissement « ${x.label} » (${U.fcfa(x.amount)}) ? Le solde sera recalculé.`, () => {
             const db = DB.load();
             db.expenses = db.expenses.filter((e) => e.id !== x.id);
             DB.save();
@@ -267,7 +267,7 @@
       view.querySelectorAll('[data-del]').forEach((b) => {
         b.onclick = () => {
           const p = d.payments.find((x) => x.id === b.dataset.del);
-          U.confirmDialog(`Supprimer le paiement de ${U.fcfa(p.amount)} (reçu ${p.receiptNo || '—'}) ?`, () => {
+          U.guardDanger(`Supprimer le paiement de ${U.fcfa(p.amount)} (reçu ${p.receiptNo || '—'}) ?`, () => {
             const db = DB.load();
             db.payments = db.payments.filter((x) => x.id !== p.id);
             DB.save();

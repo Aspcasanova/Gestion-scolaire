@@ -224,9 +224,14 @@
     }
     const user = DB.users().find((u) => String(u.googleEmail || '').toLowerCase() === email);
     if (!user) {
-      U.toast(`Compte Google non reconnu (${email}). Le promoteur ou le directeur doit créer votre compte (Paramètres → Utilisateurs).`, 'error');
+      Sec.registerFailure('login');
+      const wait = Sec.blockRemaining('login');
+      U.toast(wait > 0
+        ? `Trop de tentatives refusées : connexion bloquée ${wait} s.`
+        : `Compte Google non reconnu (${email}). Le promoteur ou le directeur doit créer votre compte (Paramètres → Utilisateurs).`, 'error');
       return;
     }
+    Sec.clearFailures('login');
     if (!user.pass && user.setupCode) { renderActivate(user); return; }
     finishLogin(user);
   }
@@ -332,6 +337,28 @@
     DB.setSession(null);
     location.hash = '';
     renderLogin();
+  }
+
+  /* Verrouillage automatique : ferme la session après une inactivité prolongée. */
+  let idleWatchStarted = false;
+  function startIdleWatch() {
+    if (idleWatchStarted) return;
+    idleWatchStarted = true;
+    ['mousemove', 'keydown', 'click', 'touchstart', 'scroll'].forEach((ev) => {
+      window.addEventListener(ev, () => Sec.touch(), { passive: true });
+    });
+    setInterval(() => {
+      if (!DB.getSession()) return;
+      if (Sec.lockMinutes() <= 0) return;
+      if (Sec.idleSeconds() >= Sec.idleLimitSeconds()) {
+        DB.audit('Sécurité', `Session fermée après ${Sec.lockMinutes()} min d'inactivité`);
+        mySessionToken = null;
+        DB.setSession(null);
+        location.hash = '';
+        renderLogin();
+        U.toast(`Session fermée après ${Sec.lockMinutes()} min d'inactivité`, 'error');
+      }
+    }, 30000);
   }
 
   /* ---------- Layout ---------- */
@@ -443,6 +470,7 @@
       const sess = DB.getSession();
       if (sess) { mySessionToken = sess.token; startSessionWatcher(); }
     }
+    startIdleWatch();
 
     const navItems = NAV_GROUPS.map((g) => {
       const items = g.items.filter((k) => ROUTES[k] && ROUTES[k].roles.includes(user.role) && !ROUTES[k].hidden);
@@ -582,4 +610,6 @@
   });
 
   window.App = { renderLogin, renderApp, navigate, refresh, logout, currentUser, ROUTES, ROLE_LABELS, allowedSchools, schoolName, ALL, FINANCE, DIRECTION, contractModal };
+
+
 })();

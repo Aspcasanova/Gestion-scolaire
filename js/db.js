@@ -40,6 +40,99 @@
   let activeCache = null;
   let activeId = null;
 
+  /* ---------- Magasin local avec chiffrement facultatif (Sec) ----------
+     Chiffrement activé : le texte clair ne vit qu'en mémoire (plainStore),
+     localStorage ne contient que des blobs AES-GCM (gs_enc_*). */
+  const plainStore = new Map();
+  let encQueue = new Map();
+  let encFlushScheduled = false;
+
+  function encOn() { return window.Sec && Sec.encryptionEnabled() && Sec.sessionKeyB64(); }
+
+  function storeGet(key) {
+    if (encOn()) return plainStore.has(key) ? plainStore.get(key) : null;
+    return localStorage.getItem(key);
+  }
+  function storeSet(key, val) {
+    if (encOn()) {
+      plainStore.set(key, val);
+      encQueue.set(key, val);
+      scheduleEncFlush();
+      return;
+    }
+    try { localStorage.setItem(key, val); } catch (e) { console.error(e); }
+  }
+  function storeDel(key) {
+    if (encOn()) {
+      plainStore.delete(key);
+      localStorage.removeItem('gs_enc_' + key);
+      return;
+    }
+    localStorage.removeItem(key);
+  }
+  function scheduleEncFlush() {
+    if (encFlushScheduled) return;
+    encFlushScheduled = true;
+    Promise.resolve().then(flushEnc);
+  }
+  async function flushEnc() {
+    encFlushScheduled = false;
+    if (!encOn()) return;
+    const batch = new Map(encQueue);
+    encQueue = new Map();
+    try {
+      const key = await Sec.importKeyB64(Sec.sessionKeyB64());
+      for (const [k, val] of batch) {
+        const blob = await Sec.encryptText(key, val);
+        localStorage.setItem('gs_enc_' + k, JSON.stringify(blob));
+      }
+    } catch (e) { console.error('Chiffrement :', e); }
+  }
+  /* Déverrouillage : déchiffre toutes les entrées en mémoire. */
+  async function unlockStore(pass) {
+    const m = Sec.encMeta();
+    if (!m.enabled) throw new Error('Chiffrement non activé');
+    const key = await Sec.deriveKey(pass, m.salt);
+    const check = await Sec.decryptText(key, m.check).catch(() => null);
+    if (check !== 'kalanko-ok') throw new Error('Phrase secrète incorrecte');
+    Sec.setSessionKeyB64(await Sec.exportKeyB64(key));
+    const encKeys = Object.keys(localStorage).filter((k) => k.startsWith('gs_enc_'));
+    for (const ek of encKeys) {
+      const realKey = ek.slice('gs_enc_'.length);
+      try {
+        const blob = JSON.parse(localStorage.getItem(ek));
+        plainStore.set(realKey, await Sec.decryptText(key, blob));
+      } catch (e) { console.error('Déchiffrement ' + realKey, e); }
+    }
+    return true;
+  }
+  async function enableStoreEncryption(pass) {
+    await Sec.enableEncryption(pass);
+    const keys = [PLATFORM_KEY, SESSION_KEY].concat(Object.keys(localStorage).filter((k) => k.startsWith(SCHOOL_PREFIX)).map((k) => k));
+    for (const k of keys) {
+      const raw = localStorage.getItem(k);
+      if (raw !== null) { plainStore.set(k, raw); encQueue.set(k, raw); }
+    }
+    await flushEnc();
+    for (const k of keys) localStorage.removeItem(k);
+  }
+  async function disableStoreEncryption(pass) {
+    const encKeys = Object.keys(localStorage).filter((k) => k.startsWith('gs_enc_'));
+    const key = await Sec.deriveKey(pass, Sec.encMeta().salt);
+    for (const ek of encKeys) {
+      const realKey = ek.slice('gs_enc_'.length);
+      try {
+        const blob = JSON.parse(localStorage.getItem(ek));
+        const val = await Sec.decryptText(key, blob);
+        localStorage.setItem(realKey, val);
+        localStorage.removeItem(ek);
+        plainStore.delete(realKey);
+      } catch (e) { throw new Error('Phrase secrète incorrecte'); }
+    }
+    await Sec.disableEncryption(pass);
+    localStorage.removeItem(Sec.ENC_META_KEY);
+  }
+
   function uid(prefix) {
     return prefix + '-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
   }
@@ -48,7 +141,7 @@
   function loadPlatform() {
     if (platform) return platform;
     try {
-      const raw = localStorage.getItem(PLATFORM_KEY);
+      const raw = storeGet(PLATFORM_KEY);
       if (raw) {
         platform = JSON.parse(raw);
         purgeDemoData(platform);
@@ -62,7 +155,7 @@
   }
 
   function savePlatform() {
-    try { localStorage.setItem(PLATFORM_KEY, JSON.stringify(platform)); } catch (e) { console.error(e); }
+    storeSet(PLATFORM_KEY, JSON.stringify(platform));
   }
 
   function newSchoolId() { return 'sc-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
@@ -75,7 +168,7 @@
       ['classes', 'subjects', 'teachers', 'staff', 'students', 'grades', 'conduct', 'attendance', 'payments', 'salaries', 'timetable', 'counters']
         .forEach((k) => { if (old[k] !== undefined) data[k] = old[k]; });
       data.settings = old.settings || defaultSettings();
-      localStorage.setItem(SCHOOL_PREFIX + id, JSON.stringify(data));
+      storeSet(SCHOOL_PREFIX + id, JSON.stringify(data));
       const users = (old.users || []).map((u) => ({
         id: u.id || uid('u'),
         username: u.username,
@@ -100,7 +193,7 @@
     if (schoolCaches.has(id)) return schoolCaches.get(id);
     let data = null;
     try {
-      const raw = localStorage.getItem(SCHOOL_PREFIX + id);
+      const raw = storeGet(SCHOOL_PREFIX + id);
       if (raw) data = JSON.parse(raw);
     } catch (e) { data = null; }
     if (!data || typeof data !== 'object') data = emptySchoolData();
@@ -116,7 +209,7 @@
   function saveSchool(id) {
     const data = schoolCaches.get(id);
     if (!data) return;
-    try { localStorage.setItem(SCHOOL_PREFIX + id, JSON.stringify(data)); } catch (e) { console.error(e); }
+    storeSet(SCHOOL_PREFIX + id, JSON.stringify(data));
   }
 
   /* Remplace les données de l'établissement actif (import de sauvegarde). */
@@ -126,7 +219,7 @@
     Object.keys(emptySchoolData()).forEach((k) => { if (data[k] === undefined) data[k] = emptySchoolData()[k]; });
     schoolCaches.set(activeId, data);
     activeCache = data;
-    try { localStorage.setItem(SCHOOL_PREFIX + activeId, JSON.stringify(data)); } catch (e) { console.error(e); }
+    storeSet(SCHOOL_PREFIX + activeId, JSON.stringify(data));
   }
 
   function activeSchoolId() {
@@ -284,7 +377,7 @@
     p.schools = p.schools.filter((s) => s.id !== id);
     p.users.forEach((u) => { if (u.schoolIds) u.schoolIds = u.schoolIds.filter((x) => x !== id); });
     savePlatform();
-    localStorage.removeItem(SCHOOL_PREFIX + id);
+    storeDel(SCHOOL_PREFIX + id);
     schoolCaches.delete(id);
     if (activeId === id) { activeId = null; activeCache = null; }
   }
@@ -302,7 +395,7 @@
     const sess = getSession();
     if (!sess) return;
     sess.activeSchoolId = id;
-    localStorage.setItem(SESSION_KEY, JSON.stringify(sess));
+    storeSet(SESSION_KEY, JSON.stringify(sess));
     activeId = null; activeCache = null;
   }
 
@@ -352,10 +445,10 @@
 
   /* ---------- Session ---------- */
   function getSession() {
-    try { return JSON.parse(localStorage.getItem(SESSION_KEY)); } catch (e) { return null; }
+    try { const raw = storeGet(SESSION_KEY); return raw ? JSON.parse(raw) : null; } catch (e) { return null; }
   }
   function setSession(user, activeSchoolIdArg) {
-    if (!user) { localStorage.removeItem(SESSION_KEY); activeId = null; activeCache = null; return; }
+    if (!user) { storeDel(SESSION_KEY); activeId = null; activeCache = null; return; }
     const sess = {
       username: user.username, role: user.role, name: user.name,
       schoolIds: user.schoolIds || [], linkId: user.linkId || null,
@@ -365,7 +458,7 @@
       token: 'tk-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8),
       issuedAt: Date.now()
     };
-    localStorage.setItem(SESSION_KEY, JSON.stringify(sess));
+    storeSet(SESSION_KEY, JSON.stringify(sess));
     activeId = null; activeCache = null;
   }
 
@@ -415,7 +508,7 @@
     if (pl.demoPurged) return;
     const demoSchools = (pl.schools || []).filter((s) => {
       let d = null;
-      try { d = JSON.parse(localStorage.getItem(SCHOOL_PREFIX + s.id)); } catch (e) { d = null; }
+      try { const raw = storeGet(SCHOOL_PREFIX + s.id); d = raw ? JSON.parse(raw) : null; } catch (e) { d = null; }
       return d && looksDemo(d);
     });
     const demoIds = demoSchools.map((s) => s.id);
@@ -423,10 +516,10 @@
       !u.googleEmail && DEMO_ACCOUNTS.some(([un, pw]) => u.username === un && u.pass === pw));
     if (demoSchools.length || demoUsers.length) {
       pl.schools = (pl.schools || []).filter((s) => !demoIds.includes(s.id));
-      demoIds.forEach((id) => { localStorage.removeItem(SCHOOL_PREFIX + id); schoolCaches.delete(id); });
+      demoIds.forEach((id) => { storeDel(SCHOOL_PREFIX + id); schoolCaches.delete(id); });
       pl.users = (pl.users || []).filter((u) => !demoUsers.includes(u));
       const sess = getSession();
-      if (sess && demoUsers.some((u) => u.username === sess.username)) localStorage.removeItem(SESSION_KEY);
+      if (sess && demoUsers.some((u) => u.username === sess.username)) storeDel(SESSION_KEY);
       savePlatform();
     }
     pl.demoPurged = true;
@@ -443,9 +536,15 @@
     nextStudentMatricule, nextReceiptNo, nextSalaryReceiptNo, uid,
     reset: () => {
       Object.keys(localStorage).filter((k) => k.startsWith('gs_')).forEach((k) => localStorage.removeItem(k));
+      sessionStorage.removeItem('gs_enckey');
+      plainStore.clear(); encQueue.clear();
       platform = null; schoolCaches.clear(); activeId = null; activeCache = null;
       platform = seed(); savePlatform();
       return platform;
+    },
+    security: {
+      unlockStore, enableStoreEncryption, disableStoreEncryption,
+      needsUnlock: () => window.Sec && Sec.encryptionEnabled() && !Sec.sessionKeyB64()
     }
   };
 })();

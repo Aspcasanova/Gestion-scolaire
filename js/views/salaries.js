@@ -310,7 +310,7 @@
       view.querySelectorAll('[data-del]').forEach((b) => {
         b.onclick = () => {
           const s = db.salaries.find((x) => x.id === b.dataset.del);
-          U.confirmDialog(`Supprimer le versement de ${U.fcfa(s.amount)} à ${s.personName} (reçu ${s.receiptNo || '—'}) ? Le montant sera recrédité sur la trésorerie.`, () => {
+          U.guardDanger(`Supprimer le versement de ${U.fcfa(s.amount)} à ${s.personName} (reçu ${s.receiptNo || '—'}) ? Le montant sera recrédité sur la trésorerie.`, () => {
             db.salaries = db.salaries.filter((x) => x.id !== s.id);
             DB.save();
             U.toast('Versement supprimé — trésorerie recalculée', 'success');

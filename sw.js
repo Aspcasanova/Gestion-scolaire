@@ -1,8 +1,9 @@
-const CACHE_NAME = "kalanko-v61";
+const CACHE_NAME = "kalanko-v62";
 const ASSETS = [
   './',
   './manifest.json',
   './css/styles.css',
+  './js/security.js',
   './js/db.js',
   './js/utils.js',
   './js/exporter.js',

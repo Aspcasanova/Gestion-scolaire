@@ -38,6 +38,37 @@
         </div>
 
         <div class="card">
+          <h3>🔒 Sécurité</h3>
+          <p style="font-size:12.5px;color:var(--muted);margin-bottom:12px">
+            Protégez les données de l'école sur cet appareil : fermeture automatique de la session,
+            code PIN pour les actions sensibles (suppressions) et chiffrement des données locales.</p>
+          <div class="form-grid">
+            ${U.fieldHTML('Fermeture auto après inactivité (minutes, 0 = désactivé)',
+              `<input id="sec-lock" type="number" min="0" max="240" value="${Sec.lockMinutes()}" style="max-width:160px">`)}
+            <div class="field"><label>Code PIN actions sensibles</label>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+                ${Sec.pinDefined()
+                  ? `<span class="badge" style="background:#e7f5ee;color:#177245">PIN activé</span>
+                     <button class="btn small secondary" id="btn-pin-change" type="button">🔄 Changer / retirer</button>`
+                  : `<button class="btn small secondary" id="btn-pin-set" type="button">🔒 Définir un code PIN</button>`}
+              </div>
+            </div>
+            <div class="field"><label>Chiffrement des données locales (fort)</label>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+                ${Sec.encryptionEnabled()
+                  ? `<span class="badge" style="background:#e7f5ee;color:#177245">Chiffré 🔐</span>
+                     <button class="btn small secondary" id="btn-enc-off" type="button">Désactiver</button>`
+                  : `<span class="badge" style="background:#f3f4f6;color:#555">Non chiffré</span>
+                     <button class="btn small secondary" id="btn-enc-on" type="button">🔐 Activer</button>`}
+              </div>
+            </div>
+          </div>
+          <p style="font-size:12px;color:var(--muted);margin-top:10px">
+            ⚠️ Code PIN ou phrase secrète oubliés : le PIN se réinitialise, mais sans la phrase secrète de chiffrement
+            les données de cet appareil sont définitivement irrécupérables. Notez-la et conservez-la en lieu sûr.</p>
+        </div>
+
+        <div class="card">
           <h3>📅 Périodes des trimestres (pour les absences du bulletin)</h3>
           <form id="form-periods">
             <div class="form-grid">
@@ -222,6 +253,111 @@
       const newYearBtn = view.querySelector('#btn-new-year');
       if (newYearBtn) newYearBtn.onclick = () => { location.hash = '#/annee'; };
 
+      /* ---- Sécurité ---- */
+      const lockInput = view.querySelector('#sec-lock');
+      if (lockInput) lockInput.addEventListener('change', () => {
+        const m = Math.max(0, Math.min(240, parseInt(lockInput.value, 10) || 0));
+        Sec.setLockMinutes(m);
+        lockInput.value = m;
+        U.toast(m > 0 ? `Session fermée automatiquement après ${m} min d'inactivité` : 'Fermeture automatique désactivée', 'success');
+      });
+      const pinSet = view.querySelector('#btn-pin-set');
+      if (pinSet) pinSet.onclick = () => {
+        const box = U.el(`<form>
+          <div class="field"><label>Nouveau code PIN (4 chiffres minimum)</label><input name="p1" type="password" inputmode="numeric" required style="width:100%"></div>
+          <div class="field"><label>Confirmer le code PIN</label><input name="p2" type="password" inputmode="numeric" required style="width:100%"></div>
+          <div class="form-actions"><button class="btn" type="submit">Valider</button><button class="btn secondary" type="button" data-cancel>Annuler</button></div>
+        </form>`);
+        box.querySelector('[data-cancel]').onclick = U.closeModal;
+        box.addEventListener('submit', (e) => {
+          e.preventDefault();
+          const fd = new FormData(box);
+          const p1 = String(fd.get('p1')), p2 = String(fd.get('p2'));
+          if (p1.length < 4) { U.toast('Le PIN doit faire au moins 4 caractères', 'error'); return; }
+          if (p1 !== p2) { U.toast('Les deux PIN ne correspondent pas', 'error'); return; }
+          Sec.setPin(p1);
+          U.closeModal();
+          U.toast('Code PIN activé : il sera demandé pour les suppressions', 'success');
+          render();
+        });
+        U.openModal('Définir un code PIN', box);
+      };
+      const pinChange = view.querySelector('#btn-pin-change');
+      if (pinChange) pinChange.onclick = () => {
+        const box = U.el(`<form>
+          <div class="field"><label>Code PIN actuel</label><input name="old" type="password" required style="width:100%"></div>
+          <div class="field"><label>Nouveau code PIN (vide = retirer le PIN)</label><input name="p1" type="password" inputmode="numeric" style="width:100%"></div>
+          <div class="field"><label>Confirmer le nouveau PIN</label><input name="p2" type="password" inputmode="numeric" style="width:100%"></div>
+          <div class="form-actions"><button class="btn" type="submit">Valider</button><button class="btn secondary" type="button" data-cancel>Annuler</button></div>
+        </form>`);
+        box.querySelector('[data-cancel]').onclick = U.closeModal;
+        box.addEventListener('submit', (e) => {
+          e.preventDefault();
+          const fd = new FormData(box);
+          if (!Sec.verifyPin(String(fd.get('old')))) { U.toast('PIN actuel incorrect', 'error'); return; }
+          const p1 = String(fd.get('p1')), p2 = String(fd.get('p2'));
+          if (!p1) {
+            Sec.clearPin();
+            U.closeModal();
+            U.toast('Code PIN retiré', 'success');
+            render();
+            return;
+          }
+          if (p1.length < 4) { U.toast('Le PIN doit faire au moins 4 caractères', 'error'); return; }
+          if (p1 !== p2) { U.toast('Les deux PIN ne correspondent pas', 'error'); return; }
+          Sec.setPin(p1);
+          U.closeModal();
+          U.toast('Code PIN mis à jour', 'success');
+          render();
+        });
+        U.openModal('Changer le code PIN', box);
+      };
+      const encOn = view.querySelector('#btn-enc-on');
+      if (encOn) encOn.onclick = () => {
+        U.confirmDialog('🔐 Activer le chiffrement des données de cet appareil ?\n\nVous devrez créer une phrase secrète : notez-la précieusement, sans elle les données seront irrécupérables.', async () => {
+          const box = U.el(`<form>
+            <div class="field"><label>Phrase secrète (8 caractères minimum)</label><input name="p1" type="password" required style="width:100%"></div>
+            <div class="field"><label>Confirmer la phrase secrète</label><input name="p2" type="password" required style="width:100%"></div>
+            <div class="form-actions"><button class="btn" type="submit">🔐 Chiffrer</button><button class="btn secondary" type="button" data-cancel>Annuler</button></div>
+          </form>`);
+          box.querySelector('[data-cancel]').onclick = U.closeModal;
+          box.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const fd = new FormData(box);
+            const p1 = String(fd.get('p1')), p2 = String(fd.get('p2'));
+            if (p1.length < 8) { U.toast('La phrase doit faire au moins 8 caractères', 'error'); return; }
+            if (p1 !== p2) { U.toast('Les deux phrases ne correspondent pas', 'error'); return; }
+            try {
+              await DB.security.enableStoreEncryption(p1);
+              U.closeModal();
+              U.toast('Données chiffrées ! La phrase secrète sera demandée à chaque nouvel onglet.', 'success');
+              render();
+            } catch (err) { U.toast(err.message, 'error'); }
+          });
+          U.openModal('Phrase secrète de chiffrement', box);
+        });
+      };
+      const encOff = view.querySelector('#btn-enc-off');
+      if (encOff) encOff.onclick = () => {
+        U.confirmDialog('Désactiver le chiffrement ? Les données redeviendront lisibles sur cet appareil.', async () => {
+          const box = U.el(`<form>
+            <div class="field"><label>Phrase secrète actuelle</label><input name="p" type="password" required style="width:100%"></div>
+            <div class="form-actions"><button class="btn danger" type="submit">Désactiver</button><button class="btn secondary" type="button" data-cancel>Annuler</button></div>
+          </form>`);
+          box.querySelector('[data-cancel]').onclick = U.closeModal;
+          box.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            try {
+              await DB.security.disableStoreEncryption(String(new FormData(box).get('p')));
+              U.closeModal();
+              U.toast('Chiffrement désactivé', 'success');
+              render();
+            } catch (err) { U.toast(err.message, 'error'); }
+          });
+          U.openModal('Désactiver le chiffrement', box);
+        });
+      };
+
       function userForm(u) {
         const me = App.currentUser();
         const mySchools = DB.allowedSchools(me);
@@ -380,7 +516,7 @@
       view.querySelectorAll('[data-udel]').forEach((b) => {
         b.onclick = () => {
           const u = DB.users().find((x) => x.id === b.dataset.udel);
-          U.confirmDialog(`Supprimer l'utilisateur ${u.name} (@${u.username}) ?`, () => {
+          U.guardDanger(`Supprimer l'utilisateur ${u.name} (@${u.username}) ?`, () => {
             DB.users().splice(DB.users().indexOf(u), 1);
             DB.savePlatform();
             U.toast('Utilisateur supprimé', 'success');

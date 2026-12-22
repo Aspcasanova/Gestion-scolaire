@@ -344,7 +344,7 @@
     box.querySelector('[data-print]').onclick = () => { U.closeModal(); location.hash = '#/notes'; };
     box.querySelector('[data-del]').onclick = () => {
       U.closeModal();
-      U.confirmDialog(`Supprimer définitivement ${U.studentName(st)} et toutes ses données ?`, () => {
+      U.guardDanger(`Supprimer définitivement ${U.studentName(st)} et toutes ses données ?`, () => {
         const db = DB.load();
         db.students = db.students.filter((s) => s.id !== id);
         db.grades = db.grades.filter((g) => g.studentId !== id);
@@ -441,7 +441,7 @@
         b.onclick = (e) => {
           e.stopPropagation();
           const st = U.studentById(b.dataset.del);
-          U.confirmDialog(`Supprimer ${U.studentName(st)} ?`, () => {
+          U.guardDanger(`Supprimer ${U.studentName(st)} ?`, () => {
             const db = DB.load();
             db.students = db.students.filter((s) => s.id !== st.id);
             db.grades = db.grades.filter((g) => g.studentId !== st.id);

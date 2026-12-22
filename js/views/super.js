@@ -84,15 +84,23 @@
       </div>`;
     view.querySelector('#super-login').addEventListener('submit', async (e) => {
       e.preventDefault();
+      const wait = Sec.blockRemaining('super');
+      if (wait > 0) {
+        U.toast(`Trop de tentatives : réessayez dans ${wait} s.`, 'error');
+        return;
+      }
       const key = String(new FormData(e.target).get('key') || '').trim();
       try {
         const res = await fetch(API + '?admin=1&key=' + encodeURIComponent(key));
         const out = await res.json().catch(() => ({}));
         if (!res.ok || !out.ok) throw new Error(out.error || 'Clé refusée');
+        Sec.clearFailures('super');
         sessionStorage.setItem(SS_KEY, key);
         renderDashboard(view);
       } catch (err) {
-        U.toast('Console : ' + err.message, 'error');
+        Sec.registerFailure('super');
+        const w = Sec.blockRemaining('super');
+        U.toast('Console : ' + err.message + (w > 0 ? ` — bloqué ${w} s.` : ''), 'error');
       }
     });
   }

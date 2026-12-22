@@ -658,6 +658,30 @@
     openModal('Confirmation', box);
   }
 
+  /* Action sensible : confirmation + code PIN si l'école en a défini un. */
+  function guardDanger(message, onOk) {
+    confirmDialog(message, () => {
+      if (typeof Sec === 'undefined' || !Sec.pinDefined()) { onOk(); return; }
+      const box = el(`<div>
+        <p style="margin-bottom:12px">🔒 Action sensible : saisissez votre <b>code PIN</b> pour confirmer.</p>
+        <div class="field"><label>Code PIN</label><input name="pin" type="password" inputmode="numeric" autocomplete="off" required style="width:100%"></div>
+        <div class="form-actions">
+          <button class="btn danger" data-ok>Valider</button>
+          <button class="btn secondary" data-cancel>Annuler</button>
+        </div></div>`);
+      const run = () => {
+        const pin = String(box.querySelector('[name=pin]').value);
+        if (Sec.verifyPin(pin)) { closeModal(); onOk(); }
+        else U.toast('Code PIN incorrect', 'error');
+      };
+      box.querySelector('[data-ok]').onclick = run;
+      box.querySelector('[name=pin]').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); run(); } });
+      box.querySelector('[data-cancel]').onclick = closeModal;
+      openModal('Confirmation PIN', box);
+      setTimeout(() => box.querySelector('[name=pin]').focus(), 50);
+    });
+  }
+
   function fieldHTML(label, inputHTML) {
     return `<div class="field"><label>${esc(label)}</label>${inputHTML}</div>`;
   }
@@ -669,7 +693,7 @@
   }
 
   window.U = {
-    fcfa, esc, fmtDate, todayISO, initials, el, openModal, closeModal, toast, confirmDialog,
+    fcfa, esc, fmtDate, todayISO, initials, el, openModal, closeModal, toast, confirmDialog, guardDanger,
     fieldHTML, selectOptions, classById, studentById, subjectById, teacherById,
     studentName, studentsOfClass, subjectAverage, subjectAverageParts, termReport, mention, classRanking,
     classCycle,

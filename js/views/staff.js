@@ -89,7 +89,7 @@
       view.querySelectorAll('[data-del]').forEach((b) => {
         b.onclick = () => {
           const p = d.staff.find((x) => x.id === b.dataset.del);
-          U.confirmDialog(`Supprimer ${p.lastName} ${p.firstName} (${p.position}) ?`, () => {
+          U.guardDanger(`Supprimer ${p.lastName} ${p.firstName} (${p.position}) ?`, () => {
             const db = DB.load();
             db.staff = db.staff.filter((x) => x.id !== p.id);
             DB.save();

@@ -208,7 +208,7 @@
       view.querySelectorAll('[data-del]').forEach((b) => {
         b.onclick = () => {
           const t = d.teachers.find((x) => x.id === b.dataset.del);
-          U.confirmDialog(`Supprimer ${t.lastName} ${t.firstName} ?`, () => {
+          U.guardDanger(`Supprimer ${t.lastName} ${t.firstName} ?`, () => {
             const db = DB.load();
             db.teachers = db.teachers.filter((x) => x.id !== t.id);
             db.timetable.forEach((s) => { if (s.teacherId === t.id) s.teacherId = null; });

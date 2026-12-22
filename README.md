@@ -224,3 +224,10 @@ Page cachée `#/seed` (tapez `kalanko.com/#/seed` dans la barre d'adresse, en é
 - **Photo de profil des utilisateurs (facultative)** : Paramètres → Utilisateurs → ✏️ → « 📷 Ajouter une photo ». L'avatar s'affiche dans la barre du haut et dans la liste des utilisateurs.
 - **Photos des élèves** : déjà disponibles (Cartes scolaires → 📷), maintenant aussi valorisées par le logo sur les cartes.
 - Les images sont automatiquement redimensionnées (logo 256 px, photos 200-240 px) pour ne pas alourdir le stockage local. Tout est facultatif : aucune image n'est obligatoire.
+
+### 🔒 Sécurité de l'appareil (v62)
+- **Fermeture automatique de session** : Paramètres → Sécurité → minutes d'inactivité (défaut 15, 0 = désactivé). Après ce délai sans souris/clavier, la session se ferme et l'écran de connexion réapparaît.
+- **Code PIN actions sensibles** : Paramètres → Sécurité → « Définir un code PIN ». Une fois défini, **chaque suppression** (élève, enseignant, personnel, paiement, versement de salaire, utilisateur) demande le code PIN en plus de la confirmation. Stocké haché (SHA-256 + sel) sur l'appareil, jamais en clair. En cas d'oubli : Paramètres → Sécurité → Changer → PIN actuel incorrect 5 fois = réinitialisation possible.
+- **Anti tentatives répétées** : 5 échecs consécutifs (connexion Google refusée, clé d'administration, déverrouillage) bloquent 5 minutes.
+- **Chiffrement local (optionnel, fort)** : Paramètres → Sécurité → « 🔐 Activer ». Toutes les données stockées sur l'appareil (écoles, élèves, notes, paiements) sont chiffrées (AES-GCM, clé dérivée PBKDF2 150 000 itérations). La phrase secrète (8 caractères min.) est demandée à chaque nouvel onglet. ⚠️ **Sans la phrase secrète, les données sont définitivement irrécupérables** — notez-la sur papier et conservez-la en lieu sûr. La sauvegarde cloud reste la protection principale contre la panne de l'appareil.
+- La Console Super reste protégée par la clé d'administration côté serveur (jamais stockée dans les données).
