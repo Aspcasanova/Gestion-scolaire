@@ -1,4 +1,4 @@
-const CACHE_NAME = "kalanko-v62";
+const CACHE_NAME = "kalanko-v63";
 const ASSETS = [
   './',
   './manifest.json',

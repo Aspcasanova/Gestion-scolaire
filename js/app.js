@@ -499,6 +499,7 @@
         <div class="brand">${d.settings.logo ? `<img src="${d.settings.logo}" alt="" style="height:30px;width:auto;border-radius:8px;object-fit:contain">` : '<span class="emoji">🎓</span>'}<span class="name">${U.esc(schoolName(user.activeSchoolId))}</span></div>
         <div class="spacer"></div>
         ${switcher}
+        ${notifsBtnHTML(user)}
         <span class="user-chip">${user.photo ? `<img src="${user.photo}" alt="" style="height:24px;width:24px;border-radius:50%;object-fit:cover;vertical-align:-6px;margin-right:4px">` : ''}${U.esc(user.name)} · ${ROLE_LABELS[user.role] || user.role}</span>
         <button class="icon-btn" id="btn-logout" title="Déconnexion">⏻</button>
       </header>
@@ -517,6 +518,8 @@
     wrap.querySelector('#btn-logout').addEventListener('click', () => {
       U.confirmDialog('Voulez-vous vous déconnecter ?', logout);
     });
+    const notifBtn = wrap.querySelector('#btn-notifs');
+    if (notifBtn) notifBtn.addEventListener('click', openNotifsModal);
     const subBtn = wrap.querySelector('#btn-sub-manage');
     if (subBtn) subBtn.onclick = () => contractModal(user.activeSchoolId);
     wrap.querySelectorAll('[data-route]').forEach((b) => {
@@ -609,7 +612,80 @@
     setTimeout(() => banner.remove(), 15000);
   });
 
-  window.App = { renderLogin, renderApp, navigate, refresh, logout, currentUser, ROUTES, ROLE_LABELS, allowedSchools, schoolName, ALL, FINANCE, DIRECTION, contractModal };
+  /* ---------- Notifications internes de paiement ---------- */
+  const NATURE_NOTIF = { salaire: 'Salaire mensuel', avance: 'Avance sur salaire' };
+  function myPendingNotifs(user) {
+    if (!DB.notifications || !user) return [];
+    const rec = DB.users().find((u) => u.username === user.username);
+    const uid = user.id || (rec && rec.id);
+    if (!uid) return [];
+    return DB.notifications().filter((n) => n.toUserId === uid && n.status === 'pending');
+  }
+  function notifsBtnHTML(user) {
+    const list = myPendingNotifs(user);
+    if (!list.length) return '';
+    return `<button class="icon-btn" id="btn-notifs" title="Notifications de paiement en attente" style="position:relative">🔔<span style="position:absolute;top:-5px;right:-5px;background:#dc2626;color:#fff;border-radius:999px;font-size:10px;line-height:1;padding:3px 6px;font-weight:700">${list.length}</span></button>`;
+  }
+  function refreshNotifBadge(user) {
+    const btn = document.getElementById('btn-notifs');
+    const list = myPendingNotifs(user || currentUser());
+    if (!list.length) { if (btn) btn.remove(); return; }
+    if (btn) {
+      const badge = btn.querySelector('span');
+      if (badge) badge.textContent = String(list.length);
+      else btn.insertAdjacentHTML('beforeend', `<span style="position:absolute;top:-5px;right:-5px;background:#dc2626;color:#fff;border-radius:999px;font-size:10px;line-height:1;padding:3px 6px;font-weight:700">${list.length}</span>`);
+    }
+  }
+  function openNotifsModal() {
+    const user = currentUser();
+    if (!user || !DB.notifications) return;
+    const all = DB.notifications().filter((n) => n.toUserId === user.id);
+    const pending = all.filter((n) => n.status === 'pending');
+    const done = all.filter((n) => n.status !== 'pending').slice(0, 5);
+    const card = (n) => `
+      <div style="border:1px solid var(--border);border-radius:12px;padding:12px;margin-bottom:10px">
+        <div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap">
+          <b>💵 ${NATURE_NOTIF[n.payType] || 'Paiement'} — ${U.fcfa(n.amount)}</b>
+          ${n.status === 'pending' ? '<span class="badge warn">À confirmer</span>' : '<span class="badge ok">✅ Confirmé</span>'}
+        </div>
+        <p style="margin:6px 0;font-size:13px">
+          Reçu N° ${U.esc(n.receiptNo || '—')} · Mois ${U.esc(n.month || '—')}<br>
+          Payé le ${U.fmtDate(n.date)} par ${U.esc(n.method || '—')}<br>
+          <b>Payeur :</b> ${U.esc(n.paidByName || '—')}${n.signedBy ? ` (✍️ ${U.esc(n.signedBy)})` : ''}
+          ${n.note ? `<br>📝 ${U.esc(n.note)}` : ''}
+        </p>
+        ${n.status === 'pending'
+          ? `<button class="btn" data-confirm="${n.id}">✅ Confirmer la réception du paiement</button>
+             <p style="font-size:11.5px;color:var(--muted);margin:6px 0 0">Votre confirmation génère automatiquement le reçu et le signe à votre nom.</p>`
+          : `<p style="font-size:12px;color:var(--muted);margin:4px 0 0">✅ Reçu confirmé par ${U.esc(n.confirmedByName || '')} le ${new Date(n.confirmedAt || Date.now()).toLocaleString('fr-FR')}</p>`}
+      </div>`;
+    const box = U.el(`<div>
+      <p style="font-size:13px;color:var(--muted);margin-bottom:10px">Notifications de paiement de votre établissement.</p>
+      ${pending.length ? pending.map(card).join('') : '<p style="font-size:13px">Aucun paiement en attente de confirmation. 🎉</p>'}
+      ${done.length ? `<h4 style="margin:14px 0 6px;font-size:13px">Historique récent</h4>${done.map(card).join('')}` : ''}
+    </div>`);
+    box.querySelectorAll('[data-confirm]').forEach((b) => {
+      b.onclick = () => {
+        const rec = DB.notifications().find((x) => x.id === b.dataset.confirm);
+        if (!rec) return;
+        const me = currentUser();
+        rec.status = 'confirmed';
+        rec.confirmedAt = new Date().toISOString();
+        rec.confirmedByName = me.name;
+        DB.save();
+        DB.audit('Salaire', `Réception de ${NATURE_NOTIF[rec.payType] || 'paiement'} (${U.fcfa(rec.amount)}, reçu ${rec.receiptNo}) confirmée dans l'application par ${me.name} — payé par ${rec.paidByName || '—'}`);
+        U.closeModal();
+        U.toast('Réception confirmée — le reçu est généré avec vos nom et signature', 'success');
+        refreshNotifBadge(me);
+        if (window.Views.salaries && Views.salaries.printReceipt) {
+          Views.salaries.printReceipt(rec.salaryId, () => App.navigate('dashboard'));
+        } else App.navigate('dashboard');
+      };
+    });
+    U.openModal('🔔 Mes notifications', box);
+  }
+
+  window.App = { renderLogin, renderApp, navigate, refresh, logout, currentUser, ROUTES, ROLE_LABELS, allowedSchools, schoolName, ALL, FINANCE, DIRECTION, contractModal, openNotifsModal };
 
 
 })();

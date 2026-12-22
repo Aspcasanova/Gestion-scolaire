@@ -231,3 +231,10 @@ Page cachée `#/seed` (tapez `kalanko.com/#/seed` dans la barre d'adresse, en é
 - **Anti tentatives répétées** : 5 échecs consécutifs (connexion Google refusée, clé d'administration, déverrouillage) bloquent 5 minutes.
 - **Chiffrement local (optionnel, fort)** : Paramètres → Sécurité → « 🔐 Activer ». Toutes les données stockées sur l'appareil (écoles, élèves, notes, paiements) sont chiffrées (AES-GCM, clé dérivée PBKDF2 150 000 itérations). La phrase secrète (8 caractères min.) est demandée à chaque nouvel onglet. ⚠️ **Sans la phrase secrète, les données sont définitivement irrécupérables** — notez-la sur papier et conservez-la en lieu sûr. La sauvegarde cloud reste la protection principale contre la panne de l'appareil.
 - La Console Super reste protégée par la clé d'administration côté serveur (jamais stockée dans les données).
+
+### 🔔 Notification de salaire dans l'application (v63)
+- **Paiement d'un salaire** : si le bénéficiaire possède un compte dans l'application (rattaché à son profil enseignant dans Paramètres → Utilisateurs), la notification **arrive directement dans son compte** (cloche 🔔 dans la barre du haut) au lieu d'être envoyée sur WhatsApp.
+- **Confirmation par le bénéficiaire** : il ouvre la cloche, voit le détail du versement (montant, mois, mode, reçu N°, payeur et sa signature) et appuie sur **« ✅ Confirmer la réception du paiement »**. Sa confirmation est horodatée et tracée dans le journal d'audit.
+- **Reçu automatique** : la confirmation génère instantanément le **reçu de paiement** avec **les deux noms** — le payeur (avec sa signature numérique) et le bénéficiaire (avec la mention « Réception confirmée par… » datée).
+- **Côté administration** : l'Historique des salaires affiche une colonne **Confirmation** — « ⏳ À confirmer » puis « ✅ » avec le nom de celui qui a confirmé.
+- **Sans compte lié** (personnel sans compte utilisateur) : l'envoi de la note WhatsApp reste disponible comme avant. Astuce : liez chaque enseignant à son compte dans Paramètres → Utilisateurs (« Lier au profil enseignant ») pour activer la notification interne.

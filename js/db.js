@@ -31,7 +31,7 @@
   const emptySchoolData = () => ({
     classes: [], subjects: [], teachers: [], staff: [],
     students: [], grades: [], conduct: [], attendance: [], expenses: [],
-    payments: [], salaries: [], timetable: [],
+    payments: [], salaries: [], timetable: [], notifications: [],
     counters: { student: 0, receipt: 0, salary: 0 }
   });
 
@@ -450,6 +450,7 @@
   function setSession(user, activeSchoolIdArg) {
     if (!user) { storeDel(SESSION_KEY); activeId = null; activeCache = null; return; }
     const sess = {
+      id: user.id,
       username: user.username, role: user.role, name: user.name,
       schoolIds: user.schoolIds || [], linkId: user.linkId || null,
       activeSchoolId: activeSchoolIdArg || null,
@@ -527,8 +528,23 @@
   }
 
 
+  /* Notifications internes : messages de paiement dans le compte du bénéficiaire. */
+  function notifications() {
+    const d = load();
+    if (!d.notifications) d.notifications = [];
+    return d.notifications;
+  }
+  function createNotification(n) {
+    const list = notifications();
+    const rec = Object.assign({ id: uid('nt'), status: 'pending', createdAt: new Date().toISOString() }, n);
+    list.unshift(rec);
+    save();
+    return rec;
+  }
+
   window.DB = {
     ROLES, load, save, replace, loadSchool, savePlatform, platform: loadPlatform,
+    notifications, createNotification,
     activeSchoolId,
     createSchool, setSchoolStatus, revokeSchoolAccess, deleteSchool, schools, allowedSchools, setActiveSchool,
     subscription, canWrite, signContract, grantSubscription,

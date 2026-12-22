@@ -67,6 +67,31 @@
       U.toast(`${NATURES[record.payType]} de ${U.fcfa(data.amount)} payé à ${person.name} — signature enregistrée, déduit de la trésorerie`, 'success');
       U.audit('Salaire', `${NATURES[record.payType]} ${U.fcfa(data.amount)} versé à ${person.name} (reçu ${record.receiptNo}) — signature numérique de ${signedBy}, payé par ${user.name}`);
       U.closeModal();
+
+      /* Compte utilisateur lié au bénéficiaire : notification interne avec
+         bouton de confirmation — le reçu n'est généré qu'après confirmation. */
+      const linkedUser = DB.users().find((u) => u.linkId === person.id);
+      if (linkedUser) {
+        DB.createNotification({
+          kind: 'salaire',
+          toUserId: linkedUser.id,
+          toName: linkedUser.name,
+          salaryId: record.id,
+          receiptNo: record.receiptNo,
+          month: record.month,
+          payType: record.payType,
+          amount: record.amount,
+          method: record.method,
+          date: record.date,
+          paidByName: record.paidByName,
+          signedBy,
+          note: record.note || ''
+        });
+        U.audit('Salaire', `Notification de ${NATURES[record.payType].toLowerCase()} envoyée dans le compte de ${linkedUser.name} (reçu ${record.receiptNo}) — en attente de sa confirmation de réception`);
+        onDone();
+        return;
+      }
+
       if (record.phone) {
         const msg = `🏫 *${DB.load().settings.schoolName}*\n\n` +
           `Bonjour ${record.personName},\n\n` +
@@ -137,12 +162,20 @@
           </tbody>
         </table></div>
         ${s.note ? `<p style="margin-top:10px;font-size:12.5px;color:var(--muted)"><b>Note :</b> ${U.esc(s.note)}</p>` : ''}
+        ${(() => {
+          const n = (DB.notifications ? DB.notifications() : []).find((x) => x.salaryId === s.id);
+          if (!n || n.status !== 'confirmed') return '';
+          return `<div style="margin-top:12px;padding:10px;border:1px solid #177245;background:#e7f5ee;border-radius:10px;font-size:12.5px">
+            ✅ <b>Réception confirmée par le bénéficiaire</b> : ${U.esc(n.confirmedByName || s.personName)}<br>
+            <small style="color:var(--muted)">Confirmée dans l'application le ${new Date(n.confirmedAt || Date.now()).toLocaleString('fr-FR')} — le bénéficiaire reconnaît avoir reçu ${U.fcfa(s.amount)} des mains de ${U.esc(s.paidByName || '—')}</small>
+          </div>`;
+        })()}
         ${s.signedBy ? `<div style="margin-top:12px;padding:10px;border:1px dashed var(--border);border-radius:10px;font-size:12.5px">
           ✍️ <b>Signature numérique de confirmation :</b> ${U.esc(s.signedBy)}<br>
           <small style="color:var(--muted)">Horodatée le ${new Date(s.signedAt || s.date).toLocaleString('fr-FR')} — ${s.payType === 'avance' ? 'avance sur salaire reçue' : 'salaire reçu'}</small>
         </div>` : ''}
         <p style="margin-top:14px;font-size:12px;color:var(--muted);display:flex;justify-content:space-between">
-          <span>Signature du bénéficiaire</span>
+          <span>Reçu par — ${U.esc(s.personName)}</span>
           <span>Le payeur — ${U.esc(s.paidByName || '')}</span>
         </p>
       </div>`;
@@ -275,7 +308,7 @@
         <div class="page-head" style="margin-top:24px"><h2>Historique des salaires versés</h2></div>
         ${history.length ? `
         <div class="table-wrap"><table>
-          <thead><tr><th>Reçu</th><th>Date</th><th>Bénéficiaire</th><th>Nature</th><th>Mois</th><th>Payé par</th><th>Signature</th><th>Montant</th><th></th></tr></thead>
+          <thead><tr><th>Reçu</th><th>Date</th><th>Bénéficiaire</th><th>Nature</th><th>Mois</th><th>Payé par</th><th>Signature</th><th>Confirmation</th><th>Montant</th><th></th></tr></thead>
           <tbody>
             ${history.map((s) => `<tr>
               <td>${U.esc(s.receiptNo || '—')}</td>
@@ -285,6 +318,12 @@
               <td>${U.esc(s.month)}</td>
               <td>${U.esc(s.paidByName || '—')} <small style="color:var(--muted)">@${U.esc(s.paidBy || '')}</small></td>
               <td><small>✍️ ${U.esc(s.signedBy || '—')}</small></td>
+              <td>${(() => {
+                const n = (DB.notifications ? DB.notifications() : []).find((x) => x.salaryId === s.id);
+                if (n && n.status === 'confirmed') return `<span class="badge ok">✅ ${U.esc(n.confirmedByName || '')}</span>`;
+                if (n) return '<span class="badge warn">⏳ À confirmer</span>';
+                return '<span class="badge muted">—</span>';
+              })()}</td>
               <td style="font-weight:600">${U.fcfa(s.amount)}</td>
               <td><div class="actions-cell">
                 <button class="btn small secondary" data-receipt="${s.id}">🧾 Reçu</button>
@@ -323,4 +362,5 @@
 
     render();
   };
+  Views.salaries.printReceipt = printSalaryReceipt;
 })();
