@@ -297,4 +297,33 @@
 
   /* Crochet pour les tests automatisés */
   Views.seedRun = run;
+
+  /* 🧪 École de démonstration Kariba : efface TOUTES les données locales de
+     l'application (écoles, comptes, données) puis crée l'école Kariba avec un
+     compte démo (directeur) et toutes les données simulées. Retourne l'utilisateur. */
+  Views.demoKariba = function () {
+    DB.reset();
+    const schoolId = DB.createSchool({
+      name: 'Complexe Scolaire Kariba',
+      address: 'Badalabougou, Bamako, Mali',
+      phone: '+223 76 00 11 22',
+      motto: 'Discipline • Travail • Réussite'
+    });
+    DB.createUser({
+      name: 'Compte Démo',
+      username: 'demo',
+      pass: '',
+      role: 'directeur',
+      schoolIds: [schoolId],
+      linkId: null,
+      googleEmail: 'demo@kariba.ml'
+    });
+    const user = DB.users().find((x) => x.username === 'demo');
+    DB.setSession(user, schoolId);
+    run();
+    DB.grantSubscription(schoolId, 12);
+    DB.savePlatform();
+    DB.audit('Création', 'École de démonstration Kariba chargée (compte démo, données simulées)');
+    return user;
+  };
 })();

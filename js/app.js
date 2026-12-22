@@ -109,6 +109,9 @@
               La connexion Google n'est pas encore activée sur la plateforme (activation une seule fois).</p>
             <p style="text-align:center"><a class="btn secondary" href="#/admin" style="text-decoration:none">⚙️ Activer la connexion Google</a></p>
             `}
+            <div class="form-actions" style="justify-content:center;margin-top:14px">
+              <button class="btn secondary" id="btn-demo" type="button" style="font-size:13px">🧪 Charger l'école de démonstration (Kariba)</button>
+            </div>
           </div>
           <p style="text-align:center;margin:6px 0 0"><a href="#/super" style="font-size:12px;color:var(--muted)">🛰️ Console Super</a></p>
           <p style="text-align:center;margin:8px 0 0;font-size:11px;color:var(--muted)">Version ${U.Remote ? U.Remote.APP_VERSION : '?'} · <a href="/confidentialite.html" target="_blank" rel="noopener" style="color:var(--muted)">Politique de confidentialité</a></p>
@@ -167,6 +170,25 @@
         gsiMount.innerHTML = `<p style="font-size:12.5px;color:var(--muted);text-align:center">${U.esc(err.message)}</p>`;
       });
     }
+    const demoBtn = wrap.querySelector('#btn-demo');
+    if (demoBtn) demoBtn.onclick = () => {
+      U.confirmDialog(
+        "⚠️ Cette action efface DÉFINITIVEMENT toutes les données de l'application sur cet appareil : écoles, comptes, élèves, notes, paiements… puis charge l'école de démonstration « Kariba » avec un compte démo et des données simulées.\n\nContinuer ?",
+        () => {
+          try {
+            const user = Views.demoKariba();
+            const sess = DB.getSession();
+            mySessionToken = sess ? sess.token : null;
+            startSessionWatcher();
+            renderApp();
+            navigate('dashboard');
+            U.toast('École de démonstration Kariba chargée — vous êtes connecté en compte démo', 'success');
+          } catch (e) {
+            U.toast('Démonstration : ' + e.message, 'error');
+          }
+        }
+      );
+    };
     showPanel('con');
   }
 
