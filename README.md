@@ -211,3 +211,10 @@ Page cachée `#/seed` (tapez `kalanko.com/#/seed` dans la barre d'adresse, en é
   - **toutes les données simulées** pour un vrai test visuel : 9 classes (1ʳᵉ → 9ᵉ avec DEF), 8 matières avec coefficients, 10 enseignants + personnel administratif, 108 élèves, notes T1 complètes et T2 en cours, bulletins, présences des 12 derniers jours, paiements avec échéanciers (à jour, retards, bourses), salaires, décaissements, emploi du temps complet.
   - Abonnement actif 12 mois (aucun bandeau d'essai pendant la démonstration).
 - **À savoir** : l'effacement concerne l'appareil. Pour retirer les anciennes écoles du registre cloud (Console Super), utilisez 🗑️ dans la Console Super (prévenir le promoteur avec 📢 avant).
+
+### 💵 Paiement des salaires avec signature numérique (v60)
+- **Confirmation de paiement** : le bouton « ✅ Confirmer le paiement » remplace l'ancien paiement. Le payeur choisit la nature du versement — **Salaire mensuel** ou **Avance sur salaire** — et appose sa **signature numérique** en tapant ses nom et prénoms : horodatée et conservée dans les traces.
+- **Note au bénéficiaire** : après confirmation, une note de paiement (montant, mois, mode, n° de reçu, signature) est prête à être envoyée sur **WhatsApp** au bénéficiaire (si son numéro est renseigné) ou copiée.
+- **Traces** : chaque versement est enregistré dans l'**historique des salaires** (nature, signature ✍️, payeur) et dans le **journal d'audit** de l'école.
+- **Bulletins de paie mensuels** : nouveau bouton « 📄 Bulletins de paie » — pour chaque membre payé ce mois : salaire de base, salaire versé, avances détaillées, total, reste à payer et signature numérique du payeur. Imprimable en un clic.
+- Les **reçus** affichent désormais la nature du versement et le bloc de signature numérique horodaté.

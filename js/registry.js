@@ -8,7 +8,7 @@
 
   const API = '/api/registry';
   const HEARTBEAT_MS = 60000;
-  const APP_VERSION = 'v59';
+  const APP_VERSION = 'v60';
   const UPDATE_KEY = 'gs_update_flag';
   const SUB_KEY = 'gs_sub_flag';
 
