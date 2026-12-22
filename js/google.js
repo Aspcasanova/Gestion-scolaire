@@ -1,12 +1,31 @@
 /* Connexion Google (Google Identity Services) partagée : portail Super Admin,
-   écran de connexion, comptes des postes. Nécessite un ID client configuré
-   dans le Portail Super Admin (#/admin). */
+   écran de connexion, comptes des postes. L'ID client est récupéré depuis le
+   serveur (une seule configuration pour tous les appareils), avec repli sur
+   la configuration locale du portail Super Admin (#/admin). */
 (function () {
   'use strict';
 
+  const API = '/api/registry';
+  const CACHE_KEY = 'gs_gcid';
+
   function clientId() {
+    const cached = localStorage.getItem(CACHE_KEY) || '';
+    if (cached) return cached;
     const p = DB.platform();
     return (p.adminConfig && p.adminConfig.clientId) || '';
+  }
+
+  /* Récupère l'ID client depuis le serveur et le met en cache local. */
+  async function fetchClientId() {
+    try {
+      const res = await fetch(API + '?gauth=1');
+      const out = await res.json().catch(() => ({}));
+      if (out && out.ok && out.clientId) {
+        localStorage.setItem(CACHE_KEY, out.clientId);
+        return out.clientId;
+      }
+    } catch (e) { /* hors ligne : on garde le cache local */ }
+    return clientId();
   }
 
   function load() {
@@ -27,22 +46,24 @@
   }
 
   /* Affiche le bouton Google dans `mount` ; onCredential(payloadJwt). */
-  function button(mount, onCredential) {
-    const id = clientId();
-    if (!id) return Promise.reject(new Error('Connexion Google non configurée'));
-    return load().then(() => {
-      if (!window.google || !window.google.accounts) throw new Error('Google indisponible');
-      window.google.accounts.id.initialize({
-        client_id: id,
-        callback: (resp) => {
-          try { onCredential(decodeJwt(resp.credential)); }
-          catch (e) { U.toast('Connexion Google illisible', 'error'); }
-        }
-      });
-      window.google.accounts.id.renderButton(mount, { theme: 'filled_blue', size: 'large', text: 'signin_with', locale: 'fr', width: 300 });
+  async function button(mount, onCredential) {
+    let id = clientId();
+    if (!id) id = await fetchClientId();
+    if (!id) {
+      throw new Error("Connexion Google pas encore activée sur la plateforme — le propriétaire la configure une seule fois sur kalanko.com/#/admin (elle marche ensuite sur tous les appareils)");
+    }
+    await load();
+    if (!window.google || !window.google.accounts) throw new Error('Google indisponible');
+    window.google.accounts.id.initialize({
+      client_id: id,
+      callback: (resp) => {
+        try { onCredential(decodeJwt(resp.credential)); }
+        catch (e) { U.toast('Connexion Google illisible', 'error'); }
+      }
     });
+    window.google.accounts.id.renderButton(mount, { theme: 'filled_blue', size: 'large', text: 'signin_with', locale: 'fr', width: 300 });
   }
 
   window.U = window.U || {};
-  U.Google = { clientId, load, decodeJwt, button };
+  U.Google = { clientId, fetchClientId, load, decodeJwt, button };
 })();

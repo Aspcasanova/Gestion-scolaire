@@ -56,6 +56,10 @@ async function ensureSchema(db) {
       data TEXT NOT NULL,
       PRIMARY KEY (account_key, kind)
     )`),
+    db.prepare(`CREATE TABLE IF NOT EXISTS platform_settings (
+      key TEXT PRIMARY KEY,
+      value TEXT
+    )`),
     db.prepare(`CREATE TABLE IF NOT EXISTS cloud_history (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       account_key TEXT NOT NULL,
@@ -118,6 +122,13 @@ export async function onRequestPost({ request, env }) {
           env.DB.prepare('DELETE FROM registry WHERE instance_id = ?1').bind(target).run(),
           env.DB.prepare('INSERT INTO wiped_instances (instance_id, at) VALUES (?1, ?2) ON CONFLICT(instance_id) DO NOTHING').bind(target, new Date().toISOString())
         ]);
+      } else if (action === 'gauth') {
+        /* Enregistre l'ID client Google pour toutes les installations. */
+        const cid = String(body.clientId || '').trim();
+        if (!cid.endsWith('.apps.googleusercontent.com')) return json({ error: "L'ID client doit se terminer par .apps.googleusercontent.com" }, 400);
+        await env.DB.prepare(
+          "INSERT INTO platform_settings (key, value) VALUES ('google_client_id', ?1) ON CONFLICT(key) DO UPDATE SET value = ?1"
+        ).bind(cid).run();
       } else if (action === 'purge') {
         /* Purge des sauvegardes cloud d'une école (clé de groupe). */
         const key = String(body.cloudKey || '').trim();
@@ -192,6 +203,18 @@ export async function onRequestPost({ request, env }) {
 export async function onRequestGet({ request, env }) {
   if (!env.DB) return json({ error: 'Liaison D1 manquante (voir README, section Super-utilisateur).' }, 500);
   const url = new URL(request.url);
+  /* Lecture publique de la configuration de connexion Google (l'ID client
+     OAuth n'est pas un secret) : permet au bouton « Se connecter » de
+     fonctionner sur tous les appareils sans reconfiguration. */
+  if (url.searchParams.get('gauth')) {
+    try {
+      await ensureSchema(env.DB);
+      const row = await env.DB.prepare("SELECT value FROM platform_settings WHERE key = 'google_client_id'").first();
+      return json({ ok: true, clientId: (row && row.value) || '' });
+    } catch (e) {
+      return json({ error: 'Erreur base de données : ' + e.message }, 500);
+    }
+  }
   if (!url.searchParams.get('admin')) return json({ error: 'Paramètres manquants' }, 400);
   const a = checkAdmin(env, url.searchParams.get('key'));
   if (!a.ok) return json({ error: a.error }, 401);

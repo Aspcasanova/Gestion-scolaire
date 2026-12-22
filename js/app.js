@@ -110,8 +110,9 @@
             <p style="text-align:center;font-size:12px;color:var(--muted);margin-top:8px">
               Pas encore autorisé ? Demandez au promoteur de créer votre compte<br>(Paramètres → Utilisateurs : email Google + rôle).</p>
             ` : `
-            <p style="text-align:center;font-size:12.5px;color:var(--muted);margin:10px 0">
-              La connexion Google n'est pas encore activée sur la plateforme (activation une seule fois).</p>
+            <p style="text-align:center;font-size:12.5px;color:var(--muted);margin:6px 0">
+              Recherche de la configuration Google… si le bouton n'apparaît pas, la connexion doit être activée une seule fois.</p>
+            <div id="gsi-login" style="display:flex;justify-content:center;margin:10px 0"></div>
             <p style="text-align:center"><a class="btn secondary" href="#/admin" style="text-decoration:none">⚙️ Activer la connexion Google</a></p>
             `}
             <div class="form-actions" style="justify-content:center;margin-top:14px">

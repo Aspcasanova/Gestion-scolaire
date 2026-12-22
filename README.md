@@ -238,3 +238,9 @@ Page cachée `#/seed` (tapez `kalanko.com/#/seed` dans la barre d'adresse, en é
 - **Reçu automatique** : la confirmation génère instantanément le **reçu de paiement** avec **les deux noms** — le payeur (avec sa signature numérique) et le bénéficiaire (avec la mention « Réception confirmée par… » datée).
 - **Côté administration** : l'Historique des salaires affiche une colonne **Confirmation** — « ⏳ À confirmer » puis « ✅ » avec le nom de celui qui a confirmé.
 - **Sans compte lié** (personnel sans compte utilisateur) : l'envoi de la note WhatsApp reste disponible comme avant. Astuce : liez chaque enseignant à son compte dans Paramètres → Utilisateurs (« Lier au profil enseignant ») pour activer la notification interne.
+
+### 🔵 Bouton « Se connecter » Google sur tous les appareils (v64)
+- **Avant** : l'ID client Google n'était enregistré que sur l'appareil où la configuration avait été faite — sur tout autre appareil (ou après réinitialisation), le bouton restait inactif et l'ID était redemandé.
+- **Maintenant** : l'ID client est **enregistré sur le serveur** (une seule fois) et **toutes les installations le récupèrent automatiquement** au démarrage. Le bouton « Se connecter avec Google » fonctionne partout, sans reconfiguration.
+- **Comment enregistrer** : Portail Super Admin (`kalanko.com/#/admin`) → formulaire de configuration → renseignez l'ID client, votre email Google propriétaire **et la clé d'administration (ADMIN_KEY)**. Un message confirme l'enregistrement sur le serveur.
+- La configuration reste en **cache local** : le bouton fonctionne même hors ligne après une première connexion. Sans serveur joignable ni cache, un message clair explique l'activation unique sur `#/admin`.

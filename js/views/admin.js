@@ -75,6 +75,10 @@
               <form id="admin-setup">
                 <div class="field"><label>ID client Google</label><input name="clientId" placeholder="1234….apps.googleusercontent.com" required style="width:100%"></div>
                 <div class="field"><label>Votre email Google (propriétaire)</label><input name="ownerEmail" type="email" placeholder="vous@gmail.com" required style="width:100%"></div>
+                <div class="field"><label>Clé d'administration (ADMIN_KEY) — active le bouton sur <b>tous</b> les appareils</label>
+                  <input name="adminKey" type="password" placeholder="valeur de ADMIN_KEY (Cloudflare)" style="width:100%">
+                  <small style="color:var(--muted);font-size:11.5px">Sans la clé : activation sur cet appareil seulement. Avec la clé : l'ID est enregistré sur le serveur et le bouton « Se connecter » fonctionne partout, sans reconfiguration.</small>
+                </div>
                 <button class="btn" style="width:100%;justify-content:center">Activer la connexion Google</button>
               </form>
             </div>
@@ -96,8 +100,24 @@
         cfg.clientId = clientId;
         cfg.ownerEmail = String(fd.get('ownerEmail')).trim().toLowerCase();
         DB.savePlatform();
+        try { localStorage.setItem('gs_gcid', clientId); } catch (e) { /* stockage indisponible */ }
         DB.audit('Modification', 'Portail Super Admin : connexion Google configurée');
-        U.toast('Connexion Google activée', 'success');
+        const adminKey = String(fd.get('adminKey') || '').trim();
+        if (adminKey) {
+          fetch('/api/registry', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ adminKey, action: 'gauth', target: 'all', clientId })
+          }).then((r) => r.json().catch(() => ({}))).then((out) => {
+            if (out && out.ok) {
+              U.toast('Connexion Google activée et enregistrée sur le serveur : le bouton fonctionne sur tous les appareils', 'success');
+            } else {
+              U.toast('Activation locale réussie, mais enregistrement serveur refusé : ' + ((out && out.error) || 'clé incorrecte ?') + ' — réessayez avec la clé ADMIN_KEY', 'error');
+            }
+          }).catch(() => U.toast('Activation locale réussie (serveur injoignable — hors ligne ?)', 'error'));
+        } else {
+          U.toast('Connexion Google activée sur cet appareil. Renseignez la clé ADMIN_KEY pour l\'activer sur tous les appareils.', 'success');
+        }
         Views.admin(view);
       });
     } else {
