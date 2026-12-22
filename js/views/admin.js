@@ -88,7 +88,12 @@
       form.addEventListener('submit', (e) => {
         e.preventDefault();
         const fd = new FormData(form);
-        cfg.clientId = String(fd.get('clientId')).trim();
+        const clientId = String(fd.get('clientId')).trim();
+        if (!clientId.endsWith('.apps.googleusercontent.com')) {
+          U.toast("L'ID client doit se terminer par .apps.googleusercontent.com", 'error');
+          return;
+        }
+        cfg.clientId = clientId;
         cfg.ownerEmail = String(fd.get('ownerEmail')).trim().toLowerCase();
         DB.savePlatform();
         DB.audit('Modification', 'Portail Super Admin : connexion Google configurée');
@@ -154,13 +159,6 @@
     const internal = Views.etablissements && Views.etablissements._internal;
     if (!internal) { view.innerHTML = '<div class="card">Erreur de chargement du module établissements.</div>'; return; }
 
-    const totals = schools.reduce((acc, s) => {
-      const st = internal.schoolStats(s.id);
-      acc.students += st.students; acc.revenue += st.revenue; acc.balance += st.balance;
-      return acc;
-    }, { students: 0, revenue: 0, balance: 0 });
-    const activeCount = schools.filter((s) => s.status === 'active').length;
-
     view.innerHTML = `
       <div class="page-head">
         <h2>🛡️ Portail Super Admin</h2>
@@ -171,13 +169,7 @@
         </div>
       </div>
       <p style="color:var(--muted);margin-top:-6px">Connecté : <b>${U.esc(email)}</b>${cfg.ownerEmail ? ` · propriétaire : ${U.esc(cfg.ownerEmail)}` : ''}</p>
-
-      <div class="grid-stats">
-        <div class="stat"><div class="ico green">🏫</div><div><div class="val" data-count="${schools.length}">0</div><div class="lbl">Établissements (${activeCount} actifs)</div></div></div>
-        <div class="stat"><div class="ico blue">🧑‍🎓</div><div><div class="val" data-count="${totals.students}">0</div><div class="lbl">Élèves (groupe)</div></div></div>
-        <div class="stat"><div class="ico gold">💰</div><div><div class="val" data-count="${totals.revenue}" data-suffix=" F">0</div><div class="lbl">Recettes globales</div></div></div>
-        <div class="stat"><div class="ico green">🏦</div><div><div class="val" data-count="${totals.balance}" data-suffix=" F">0</div><div class="lbl">Solde consolidé</div></div></div>
-      </div>
+      <p style="color:var(--muted);font-size:13px">Cet écran sert à <b>installer une école</b> (création, premier accès, dossier structuré).<br>Les chiffres en direct du groupe (élèves, recettes, abonnements) sont dans la <a href="#/super" style="color:var(--primary)">🛰️ Console Super</a>.</p>
 
       ${schools.map((s) => {
         const st = internal.schoolStats(s.id);
@@ -190,7 +182,6 @@
             <div class="m-item"><div class="v">${st.students}</div><div class="l">Élèves</div></div>
             <div class="m-item"><div class="v">${st.classes}</div><div class="l">Classes</div></div>
             <div class="m-item"><div class="v">${st.teachers}</div><div class="l">Personnel</div></div>
-            <div class="m-item"><div class="v" style="font-size:15px">${U.fcfa(st.revenue)}</div><div class="l">Recettes</div></div>
           </div>
           <div class="form-actions">
             ${hasUsers ? '' : '<button class="btn small" data-access="' + s.id + '">👤 Créer le premier accès</button>'}

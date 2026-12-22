@@ -105,6 +105,7 @@
           <button class="btn secondary" id="btn-refresh">🔄 Actualiser</button>
           <button class="btn secondary" id="btn-report">📄 Rapport hebdo</button>
           <button class="btn secondary" id="btn-msg-all">📢 Message à tous</button>
+          <button class="btn secondary" id="btn-admin-portal" title="Créer une école, premier accès, dossier structuré, config Google">🛡️ Installation</button>
           <button class="btn danger" id="btn-maint-all">🛠️ Maintenance globale</button>
           <button class="btn gold" id="btn-update-all">⬆️ Forcer la mise à jour</button>
           <button class="btn secondary" id="btn-logout-super">⏻ Quitter</button>
@@ -176,6 +177,7 @@
     view.querySelector('#btn-refresh').onclick = () => loadList(view);
     view.querySelector('#btn-report').onclick = () => weeklyReport(view);
     view.querySelector('#btn-msg-all').onclick = () => promptMessage(view, 'all');
+    view.querySelector('#btn-admin-portal').onclick = () => { location.hash = '#/admin'; };
     view.querySelector('#btn-maint-all').onclick = () => {
       U.confirmDialog('🛠️ Activer le mode maintenance sur TOUTES les écoles ? (bannière rouge affichée, données locales intactes)', async () => {
         try { await action('all', 'maintenance', { on: true }); U.toast('Maintenance globale activée', 'success'); loadList(view); }
