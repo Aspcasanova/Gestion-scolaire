@@ -181,3 +181,7 @@ Page cachée `#/seed` (tapez `kalanko.com/#/seed` dans la barre d'adresse, en é
 ### 🔔 Alertes à traiter (v54)
 - **Correction** : le service worker mettait en cache les réponses de l'API — après une action (réparer, message, maintenance…), la console Super rechargeait d'anciennes données en cache et les alertes semblaient figées. L'API est désormais exclue du cache : tout affichage est frais du serveur.
 - Le bouton « 🧹 Réparer » n'apparaît plus sur l'alerte « version obsolète » (réparer n'efface que message/maintenance/mise à jour) : c'est « ⬆️ Mettre à jour » qui est proposé, et l'alerte version indique qu'elle disparaît dès que l'école se reconnecte (60 s).
+
+### 🧭 Fiabilité générale (v55)
+- **Correction** : la liste des matières affichait « coef. undefined » pour les matières créées sans coefficient (données de démonstration). Le générateur de données de test attribue maintenant des coefficients réalistes à chaque matière, et l'affichage retombe sur 1 par défaut pour les données plus anciennes.
+- **Audit complet** : les 16 vues de l'application ont été rendues automatiquement avec des données réelles (aucun « undefined », aucun « NaN », aucune exception), tous les boutons ont un gestionnaire, et tous les scripts chargés par `index.html` sont bien mis en cache par le service worker.

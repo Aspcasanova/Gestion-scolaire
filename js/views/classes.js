@@ -216,7 +216,7 @@
           <tbody>
             ${d.subjects.map((s) => `<tr>
               <td><b>${U.esc(s.name)}</b></td>
-              <td><span class="badge muted">coef. ${s.coefficient}</span></td>
+              <td><span class="badge muted">coef. ${s.coefficient || 1}</span></td>
               <td><div class="actions-cell">
                 <button class="btn small secondary" data-sedit="${s.id}">✏️</button>
                 <button class="btn small danger" data-sdel="${s.id}">🗑️</button>

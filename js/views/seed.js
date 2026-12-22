@@ -44,10 +44,11 @@
 
     /* Matières */
     const subId = {};
+    const COEFS = { Français: 4, Mathématiques: 4, Anglais: 2, 'Histoire-Géographie': 2, SVT: 2, 'Physique-Chimie': 2, 'Éducation Civique': 1, EPS: 1 };
     SUBJECTS.forEach((name) => {
       const id = DB.uid('s');
       subId[name] = id;
-      d.subjects.push({ id, name });
+      d.subjects.push({ id, name, coefficient: COEFS[name] || 1 });
     });
 
     /* Enseignants : un spécialiste par matière + 2 polyvalents */
