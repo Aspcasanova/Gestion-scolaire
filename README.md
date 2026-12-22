@@ -249,3 +249,7 @@ Page cachée `#/seed` (tapez `kalanko.com/#/seed` dans la barre d'adresse, en é
 - **Votre email Google propriétaire est enregistré sur le serveur** en même temps que l'ID client (Portail Super Admin `#/admin`, avec la clé ADMIN_KEY).
 - **Sur tous les appareils** : quand vous vous connectez avec ce compte Google, l'application vous reconnaît automatiquement comme **super-administrateur (promoteur)** — compte créé automatiquement au premier passage, rattaché à toutes les écoles, sans mot de passe (authentification Google uniquement).
 - Les autres comptes (directeurs, comptables, enseignants) restent créés et autorisés école par école par les promoteurs/directeurs.
+
+### 🗑️ Suppression définitive d'école réparée (v66)
+- **Bug corrigé** : le clic sur « 🗑️ Supprimer définitivement » dans la Console Super échouait avec une erreur de base de données (« Erreur base de données… ») — les commandes serveur étaient envoyées dans un mauvais format à Cloudflare D1.
+- **Vérifié par test automatisé contre le vrai code serveur** : l'école est retirée du registre, ses sauvegardes cloud purgées, et son application efface ses données locales au prochain contact sans jamais pouvoir se réinscrire.

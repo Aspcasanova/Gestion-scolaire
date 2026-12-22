@@ -119,7 +119,7 @@ export async function onRequestPost({ request, env }) {
         /* Suppression définitive : l'application de l'école effacera ses données
            locales à son prochain contact (tombstone), puis cessera d'exister. */
         await env.DB.batch([
-          env.DB.prepare('DELETE FROM registry WHERE instance_id = ?1').bind(target).run(),
+          env.DB.prepare('DELETE FROM registry WHERE instance_id = ?1').bind(target),
           env.DB.prepare('INSERT INTO wiped_instances (instance_id, at) VALUES (?1, ?2) ON CONFLICT(instance_id) DO NOTHING').bind(target, new Date().toISOString())
         ]);
       } else if (action === 'gauth') {
@@ -141,8 +141,8 @@ export async function onRequestPost({ request, env }) {
         const key = String(body.cloudKey || '').trim();
         if (!key) return json({ error: 'Clé de sauvegarde manquante' }, 400);
         await env.DB.batch([
-          env.DB.prepare('DELETE FROM cloud_backups WHERE account_key = ?1').bind(key).run(),
-          env.DB.prepare('DELETE FROM cloud_history WHERE account_key = ?1').bind(key).run()
+          env.DB.prepare('DELETE FROM cloud_backups WHERE account_key = ?1').bind(key),
+          env.DB.prepare('DELETE FROM cloud_history WHERE account_key = ?1').bind(key)
         ]);
       } else {
         return json({ error: 'Action inconnue' }, 400);
