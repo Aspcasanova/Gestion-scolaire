@@ -7,6 +7,7 @@
 
   const API = '/api/registry';
   const CACHE_KEY = 'gs_gcid';
+  const OWNER_KEY = 'gs_gowner';
 
   function clientId() {
     const cached = localStorage.getItem(CACHE_KEY) || '';
@@ -15,16 +16,29 @@
     return (p.adminConfig && p.adminConfig.clientId) || '';
   }
 
-  /* Récupère l'ID client depuis le serveur et le met en cache local. */
-  async function fetchClientId() {
+  function ownerEmail() {
+    const cached = localStorage.getItem(OWNER_KEY) || '';
+    if (cached) return cached;
+    const p = DB.platform();
+    return (p.adminConfig && p.adminConfig.ownerEmail) || '';
+  }
+
+  /* Récupère la configuration Google (ID client + email propriétaire) depuis
+     le serveur et la met en cache local. */
+  async function fetchAuthConfig() {
     try {
       const res = await fetch(API + '?gauth=1');
       const out = await res.json().catch(() => ({}));
-      if (out && out.ok && out.clientId) {
-        localStorage.setItem(CACHE_KEY, out.clientId);
-        return out.clientId;
+      if (out && out.ok) {
+        if (out.clientId) localStorage.setItem(CACHE_KEY, out.clientId);
+        if (out.ownerEmail) localStorage.setItem(OWNER_KEY, String(out.ownerEmail).toLowerCase());
       }
     } catch (e) { /* hors ligne : on garde le cache local */ }
+    return { clientId: clientId(), ownerEmail: ownerEmail() };
+  }
+
+  async function fetchClientId() {
+    await fetchAuthConfig();
     return clientId();
   }
 
@@ -48,7 +62,7 @@
   /* Affiche le bouton Google dans `mount` ; onCredential(payloadJwt). */
   async function button(mount, onCredential) {
     let id = clientId();
-    if (!id) id = await fetchClientId();
+    if (!id) id = await (await fetchAuthConfig()).clientId;
     if (!id) {
       throw new Error("Connexion Google pas encore activée sur la plateforme — le propriétaire la configure une seule fois sur kalanko.com/#/admin (elle marche ensuite sur tous les appareils)");
     }
@@ -65,5 +79,5 @@
   }
 
   window.U = window.U || {};
-  U.Google = { clientId, fetchClientId, load, decodeJwt, button };
+  U.Google = { clientId, ownerEmail, fetchAuthConfig, fetchClientId, load, decodeJwt, button };
 })();

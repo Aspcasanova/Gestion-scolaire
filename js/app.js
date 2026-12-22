@@ -205,7 +205,8 @@
     if (!email) { U.toast('Aucun email reçu de Google', 'error'); return; }
     if (payload.email_verified === false) { U.toast('Email Google non vérifié', 'error'); return; }
     const cfg = DB.platform().adminConfig || {};
-    if (cfg.ownerEmail && email === String(cfg.ownerEmail).toLowerCase()) {
+    const ownerEmail = ((U.Google && U.Google.ownerEmail && U.Google.ownerEmail()) || cfg.ownerEmail || '').toLowerCase();
+    if (ownerEmail && email === ownerEmail) {
       let owner = DB.users().find(
         (u) => u.role === 'promoteur' && String(u.googleEmail || '').toLowerCase() === email
       );

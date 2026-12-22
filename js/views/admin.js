@@ -28,6 +28,11 @@
   function handleCredential(payload, cfg, onOk) {
     const email = (payload.email || '').toLowerCase();
     if (!email) { U.toast('Aucun email reçu de Google', 'error'); return; }
+    const serverOwner = String((U.Google && U.Google.ownerEmail && U.Google.ownerEmail()) || '').toLowerCase();
+    if (serverOwner && email === serverOwner && !cfg.ownerEmail) {
+      cfg.ownerEmail = serverOwner;
+      DB.savePlatform();
+    }
     if (!cfg.ownerEmail) {
       cfg.ownerEmail = email;
       DB.savePlatform();
@@ -37,7 +42,7 @@
       onOk();
       return;
     }
-    const allowed = [cfg.ownerEmail].concat(cfg.emails).map((e) => String(e).toLowerCase());
+    const allowed = [cfg.ownerEmail, (U.Google && U.Google.ownerEmail && U.Google.ownerEmail()) || ''].concat(cfg.emails).map((e) => String(e).toLowerCase());
     if (allowed.indexOf(email) === -1) {
       DB.audit('Sécurité', `Tentative d'accès au portail admin refusée : ${email}`);
       U.toast(`Le compte ${email} n'est pas autorisé sur ce portail`, 'error');
@@ -60,7 +65,7 @@
           <div class="logo">🛡️</div>
           <h1>Portail Super Admin</h1>
           <p class="sub">Création et supervision des établissements du groupe</p>
-          ${cfg.clientId ? `
+          ${(U.Google.clientId() || cfg.clientId) ? `
             <p style="margin:10px 0">Connectez-vous avec votre compte Google autorisé :</p>
             <div id="gsi-mount" style="display:flex;justify-content:center;margin:14px 0"></div>
           ` : `
@@ -107,7 +112,7 @@
           fetch('/api/registry', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ adminKey, action: 'gauth', target: 'all', clientId })
+            body: JSON.stringify({ adminKey, action: 'gauth', target: 'all', clientId, ownerEmail: cfg.ownerEmail })
           }).then((r) => r.json().catch(() => ({}))).then((out) => {
             if (out && out.ok) {
               U.toast('Connexion Google activée et enregistrée sur le serveur : le bouton fonctionne sur tous les appareils', 'success');

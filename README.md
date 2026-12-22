@@ -244,3 +244,8 @@ Page cachée `#/seed` (tapez `kalanko.com/#/seed` dans la barre d'adresse, en é
 - **Maintenant** : l'ID client est **enregistré sur le serveur** (une seule fois) et **toutes les installations le récupèrent automatiquement** au démarrage. Le bouton « Se connecter avec Google » fonctionne partout, sans reconfiguration.
 - **Comment enregistrer** : Portail Super Admin (`kalanko.com/#/admin`) → formulaire de configuration → renseignez l'ID client, votre email Google propriétaire **et la clé d'administration (ADMIN_KEY)**. Un message confirme l'enregistrement sur le serveur.
 - La configuration reste en **cache local** : le bouton fonctionne même hors ligne après une première connexion. Sans serveur joignable ni cache, un message clair explique l'activation unique sur `#/admin`.
+
+### 👤 Compte propriétaire unique, reconnu partout (v65)
+- **Votre email Google propriétaire est enregistré sur le serveur** en même temps que l'ID client (Portail Super Admin `#/admin`, avec la clé ADMIN_KEY).
+- **Sur tous les appareils** : quand vous vous connectez avec ce compte Google, l'application vous reconnaît automatiquement comme **super-administrateur (promoteur)** — compte créé automatiquement au premier passage, rattaché à toutes les écoles, sans mot de passe (authentification Google uniquement).
+- Les autres comptes (directeurs, comptables, enseignants) restent créés et autorisés école par école par les promoteurs/directeurs.

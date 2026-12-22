@@ -123,12 +123,19 @@ export async function onRequestPost({ request, env }) {
           env.DB.prepare('INSERT INTO wiped_instances (instance_id, at) VALUES (?1, ?2) ON CONFLICT(instance_id) DO NOTHING').bind(target, new Date().toISOString())
         ]);
       } else if (action === 'gauth') {
-        /* Enregistre l'ID client Google pour toutes les installations. */
+        /* Enregistre l'ID client Google et l'email propriétaire (seul compte
+           administrateur de la plateforme) pour toutes les installations. */
         const cid = String(body.clientId || '').trim();
         if (!cid.endsWith('.apps.googleusercontent.com')) return json({ error: "L'ID client doit se terminer par .apps.googleusercontent.com" }, 400);
         await env.DB.prepare(
           "INSERT INTO platform_settings (key, value) VALUES ('google_client_id', ?1) ON CONFLICT(key) DO UPDATE SET value = ?1"
         ).bind(cid).run();
+        const own = String(body.ownerEmail || '').trim().toLowerCase();
+        if (own && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(own)) {
+          await env.DB.prepare(
+            "INSERT INTO platform_settings (key, value) VALUES ('owner_email', ?1) ON CONFLICT(key) DO UPDATE SET value = ?1"
+          ).bind(own).run();
+        }
       } else if (action === 'purge') {
         /* Purge des sauvegardes cloud d'une école (clé de groupe). */
         const key = String(body.cloudKey || '').trim();
@@ -209,8 +216,9 @@ export async function onRequestGet({ request, env }) {
   if (url.searchParams.get('gauth')) {
     try {
       await ensureSchema(env.DB);
-      const row = await env.DB.prepare("SELECT value FROM platform_settings WHERE key = 'google_client_id'").first();
-      return json({ ok: true, clientId: (row && row.value) || '' });
+      const cid = await env.DB.prepare("SELECT value FROM platform_settings WHERE key = 'google_client_id'").first();
+      const own = await env.DB.prepare("SELECT value FROM platform_settings WHERE key = 'owner_email'").first();
+      return json({ ok: true, clientId: (cid && cid.value) || '', ownerEmail: (own && own.value) || '' });
     } catch (e) {
       return json({ error: 'Erreur base de données : ' + e.message }, 500);
     }
