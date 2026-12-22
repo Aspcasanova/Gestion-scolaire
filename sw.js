@@ -1,4 +1,4 @@
-const CACHE_NAME = "kalanko-v53";
+const CACHE_NAME = "kalanko-v54";
 const ASSETS = [
   './',
   './index.html',
@@ -53,6 +53,9 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
+  /* L'API ne doit jamais être servie depuis le cache : sinon la console
+     Super affiche des données périmées après une action (réparer, message…). */
+  if (url.pathname.startsWith('/api/')) return;
   const isAppShell = url.origin === self.location.origin && (
     url.pathname === '/' || url.pathname === '/index.html' ||
     url.pathname.startsWith('/js/') || url.pathname.startsWith('/css/') ||

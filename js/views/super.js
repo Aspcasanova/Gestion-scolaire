@@ -486,7 +486,7 @@
       const name = r.school_name || 'École';
       if (r.sub_state === 'expire') alerts.push({ r, cls: 'danger', ico: '🔒', txt: `Abonnement expiré — saisie bloquée` });
       else if (subGroup(r) === 'expiring') alerts.push({ r, cls: 'warn', ico: '⏳', txt: `Abonnement expire bientôt${r.sub_until ? ' le ' + new Date(r.sub_until).toLocaleDateString('fr-FR') : ''}` });
-      if (isOutdated(r)) alerts.push({ r, cls: 'warn', ico: '⬆️', txt: `Version ${r.version} obsolète (actuelle : ${U.Remote.APP_VERSION})` });
+      if (isOutdated(r)) alerts.push({ r, cls: 'warn', ico: '⬆️', txt: `Version ${r.version} obsolète (actuelle : ${U.Remote.APP_VERSION}) — l'alerte disparaîtra dès que l'école se connectera (60 s après ouverture)` });
       if (r.maintenance) alerts.push({ r, cls: 'danger', ico: '🛠️', txt: `En mode maintenance` });
       if (r.last_seen && (Date.now() - new Date(r.last_seen).getTime()) > 24 * 3600000) alerts.push({ r, cls: 'warn', ico: '📴', txt: `Aucun contact depuis ${since(r.last_seen)}` });
     });
@@ -502,7 +502,8 @@
           <b>${U.esc(a.r.school_name || 'École')}</b> — <span style="color:var(--${a.cls})">${U.esc(a.txt)}</span>
         </div>
         ${a.cls === 'danger' && (a.r.sub_state === 'expire' || subGroup(a.r) === 'expiring') ? `<button class="btn small" data-sub="${a.r.instance_id}">💳 Renouveler</button>` : ''}
-        ${isOutdated(a.r) || a.r.maintenance ? `<button class="btn small secondary" data-repair="${a.r.instance_id}">🧹 Réparer</button>` : ''}
+        ${isOutdated(a.r) ? `<button class="btn small" data-update="${a.r.instance_id}">⬆️ Mettre à jour</button>` : ''}
+        ${a.r.maintenance ? `<button class="btn small secondary" data-repair="${a.r.instance_id}">🧹 Réparer</button>` : ''}
       </div>`).join('');
     bindRowActions(view, box);
   }

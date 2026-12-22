@@ -177,3 +177,7 @@ Page cachée `#/seed` (tapez `kalanko.com/#/seed` dans la barre d'adresse, en é
 - **Stratégie « cache d'abord »** : l'application s'ouvre instantanément depuis le cache, même sans réseau ; les mises à jour se téléchargent en arrière-plan et s'appliquent au rechargement suivant.
 - **Bandeau « Hors ligne »** : rappel discret que l'app fonctionne et que les données se synchroniseront au retour du réseau.
 - La toute première ouverture d'un poste doit se faire en ligne (installation du cache) ; ensuite le hors ligne est total.
+
+### 🔔 Alertes à traiter (v54)
+- **Correction** : le service worker mettait en cache les réponses de l'API — après une action (réparer, message, maintenance…), la console Super rechargeait d'anciennes données en cache et les alertes semblaient figées. L'API est désormais exclue du cache : tout affichage est frais du serveur.
+- Le bouton « 🧹 Réparer » n'apparaît plus sur l'alerte « version obsolète » (réparer n'efface que message/maintenance/mise à jour) : c'est « ⬆️ Mettre à jour » qui est proposé, et l'alerte version indique qu'elle disparaît dès que l'école se reconnecte (60 s).
