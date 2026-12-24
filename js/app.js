@@ -65,6 +65,12 @@
   function renderLogin() {
     const wrap = document.getElementById('app');
     const hasGoogle = !!U.Google.clientId();
+    function demoUser0() {
+      const u = DB.users().find((x) => x.username === 'demo');
+      if (!u || !(u.schoolIds || []).length) return null;
+      return DB.schools().some((s) => s.id === u.schoolIds[0]) ? u : null;
+    }
+    const demoUser = demoUser0();
     wrap.innerHTML = `
       <div class="login-screen">
         <div class="login-hero">
@@ -130,6 +136,13 @@
               <p style="text-align:center"><a class="btn secondary" href="#/admin" style="text-decoration:none">⚙️ Activer la connexion Google</a></p>
               `}
             </div>
+            <div class="login-demo" style="margin-top:16px;border-top:1px dashed var(--c-border);padding-top:12px;text-align:center">
+              ${demoUser ? '<button class="btn secondary" id="btn-demo-enter" type="button">🎯 Entrer dans l\'école de démonstration</button>' : ''}
+              <button class="btn secondary" id="btn-demo" type="button">🧪 Charger l\'école de démonstration (Kariba)</button>
+              <p style="font-size:11.5px;color:var(--muted);margin:6px 0 0">
+                École fictive complète (élèves, notes, paiements, salaires) pour essayer l'application.<br>
+                ⚠️ Efface définitivement toutes les données locales de cet appareil.</p>
+            </div>
             <div class="login-foot">
               <div><a href="#/super">🛰️ Console Super</a> · <a href="/confidentialite.html" target="_blank" rel="noopener">Politique de confidentialité</a></div>
               <div style="margin-top:4px">Version ${U.Remote ? U.Remote.APP_VERSION : '?'} · 🇲🇱 Fait au Mali</div>
@@ -150,6 +163,17 @@
     }
     wrap.querySelector('#tab-inscription').onclick = () => showPanel('ins');
     wrap.querySelector('#tab-connexion').onclick = () => showPanel('con');
+
+    const demoEnter = wrap.querySelector('#btn-demo-enter');
+    if (demoEnter) demoEnter.onclick = () => finishLogin(demoUser);
+    const demoLoad = wrap.querySelector('#btn-demo');
+    if (demoLoad) demoLoad.onclick = () => {
+      const ok = window.confirm('⚠️ Cette action efface DÉFINITIVEMENT toutes les données locales de cet appareil (écoles, comptes, élèves, paiements…) et charge l\'école de démonstration Kariba. Continuer ?');
+      if (!ok) return;
+      const user = Views.demoKariba();
+      U.toast('École de démonstration Kariba chargée', 'success');
+      finishLogin(user);
+    };
 
     wrap.querySelector('#signup-form').addEventListener('submit', (e) => {
       e.preventDefault();

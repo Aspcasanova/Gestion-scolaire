@@ -197,6 +197,11 @@ Page cachée `#/seed` (tapez `kalanko.com/#/seed` dans la barre d'adresse, en é
 - **ID client Google** : le formulaire refuse désormais une valeur qui ne se termine pas par `.apps.googleusercontent.com` (évite les erreurs de collage, notamment de coller le fichier « client secret » complet).
 - **Rappel sécurité** : seul l'ID client Google est utilisé par l'application. Le fichier « client secret » téléchargé de la console Google ne doit jamais être collé dans l'application ni partagé ; il peut être supprimé après avoir copié l'ID client.
 
+### 🧪 Mode démonstration Kariba sur l'écran de connexion (v72)
+- **Le bouton démo est de retour** (il avait été retiré lors de la refonte de l'écran de connexion) : « 🧪 Charger l'école de démonstration (Kariba) » efface toutes les données locales de l'appareil (après confirmation) puis crée l'école fictive complète — 9 classes, 8 matières, 10 enseignants, ~108 élèves, notes, présences, paiements, salaires — avec un abonnement de 12 mois.
+- **Compte démo sans Google** : la connexion se fait directement via le bouton (le compte `demo` n'a pas besoin d'un vrai compte Google). Après une déconnexion, un bouton « 🎯 Entrer dans l'école de démonstration » réapparaît sur l'écran de connexion tant que les données démo existent sur l'appareil — sans rien effacer.
+- **Pour repartir de zéro** : cliquez simplement « 🧪 Charger… » à nouveau — tout est recréé à l'identique (générateur déterministe).
+
 ### 📲 Relances WhatsApp : message personnalisable + historique (v71)
 - **Message personnalisable** : Paramètres → « 📲 Relance WhatsApp des parents » — rédigez votre propre message avec les variables `{ecole}`, `{tuteur}`, `{eleve}`, `{classe}`, `{due}`, `{paye}`, `{reste}`, `{echeance}`, `{retard}` (cliquables pour insertion). Vide = message par défaut de Kalanko, inchangé.
 - **Historique des relances** : chaque relance envoyée (individuelle ou groupée) est journalisée sur l'appareil (200 dernières) — date, élève, reste à payer, envoyé par qui. Bouton « 🕘 Historique des relances » dans Paiements → Suivi des impayés, avec le compteur « cette semaine ».
