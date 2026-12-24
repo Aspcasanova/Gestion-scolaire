@@ -197,6 +197,14 @@ Page cachée `#/seed` (tapez `kalanko.com/#/seed` dans la barre d'adresse, en é
 - **ID client Google** : le formulaire refuse désormais une valeur qui ne se termine pas par `.apps.googleusercontent.com` (évite les erreurs de collage, notamment de coller le fichier « client secret » complet).
 - **Rappel sécurité** : seul l'ID client Google est utilisé par l'application. Le fichier « client secret » téléchargé de la console Google ne doit jamais être collé dans l'application ni partagé ; il peut être supprimé après avoir copié l'ID client.
 
+### ✨ Interface premium & performance (v68)
+- **Nouveau design system** : palette navy profond (#0B1F3A) + or (#C9A227), typographie **Manrope** (interface) et **Fraunces** (titres), espacements, rayons et ombres unifiés (`css/tokens.css`, `css/base.css`, `css/components.css`, `css/login.css`).
+- **Écran de connexion refondu** : présentation en deux volets — présentation de l'app à gauche (fonctionnalités, drapeau 🇲🇱), carte de connexion translucide (glassmorphism) à droite. Boutons « Créer une école » et « Se connecter » inchangés dans leur fonctionnement.
+- **Mode sombre automatique** : suit le réglage du téléphone/ordinateur (`prefers-color-scheme`).
+- **Accessibilité** : focus visible doré, `aria-label` sur les boutons icône, animations désactivées si « réduire les mouvements » est activé sur l'appareil.
+- **Performance** : polices préconnectées, scripts critiques préchargés, cache service worker séparé (shell / images), images recompressées en **WebP** (limite 80 Ko), helpers `U.virtualList`, `U.debounce`, `U.patch` disponibles pour les grandes listes.
+- **Robustesse** : si une page plante, un écran clair « Une erreur est survenue, rechargez » s'affiche au lieu d'une page blanche, avec trace dans le journal d'audit.
+
 ### 🔑 Connexion uniquement par Google (v58)
 - **Écran « Se connecter »** : uniquement le bouton Google. La connexion par identifiant/mot de passe est retirée. Seuls les emails autorisés peuvent se connecter — les autres reçoivent un refus clair.
 - **Qui autorise ?** Le promoteur ou le directeur crée chaque compte dans **Paramètres → Utilisateurs** : nom, **email Google (obligatoire)**, rôle (directeur, comptable, enseignant, surveillant), établissements. Modifier le rôle = ✏️ ; **révoquer l'accès = 🗑️** (suppression du compte).

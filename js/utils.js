@@ -510,6 +510,80 @@
 
 
   /* ---------- Images : logo de l'école et photos (facultatives) ---------- */
+  /* ---------- Aides performance (v68) ---------- */
+  function debounce(fn, ms) {
+    let t = null;
+    return function (...args) {
+      clearTimeout(t);
+      t = setTimeout(() => fn.apply(this, args), ms || 200);
+    };
+  }
+
+  /* Remplace uniquement le contenu d'un noeud (évite de re-rendre toute la vue) */
+  function patch(el, html) {
+    if (!el) return;
+    const tpl = document.createElement('template');
+    tpl.innerHTML = String(html == null ? '' : html).trim();
+    el.replaceChildren(tpl.content);
+  }
+
+  /* Liste virtualisée vanilla : ne rend que les lignes visibles (+ overscan).
+     container : élément défilable ; renderRow(item, index) -> HTML string. */
+  function virtualList(container, items, renderRow, opts) {
+    const o = opts || {};
+    const rowHeight = o.rowHeight || 48;
+    const overscan = o.overscan || 8;
+    let data = items || [];
+    let topPad = null; let bottomPad = null; let inner = null;
+
+    function build() {
+      container.innerHTML = '';
+      container.style.position = 'relative';
+      inner = document.createElement('div');
+      inner.style.position = 'relative';
+      topPad = document.createElement('div');
+      bottomPad = document.createElement('div');
+      const body = document.createElement('div');
+      body.style.position = 'absolute';
+      body.style.left = '0'; body.style.right = '0'; body.style.top = '0';
+      inner.appendChild(topPad); inner.appendChild(body); inner.appendChild(bottomPad);
+      container.appendChild(inner);
+      layout();
+    }
+
+    function layout() {
+      const total = data.length * rowHeight;
+      const viewH = container.clientHeight || 600;
+      const start = Math.max(0, Math.floor(container.scrollTop / rowHeight) - overscan);
+      const end = Math.min(data.length, Math.ceil((container.scrollTop + viewH) / rowHeight) + overscan);
+      inner.style.height = total + 'px';
+      topPad.style.height = (start * rowHeight) + 'px';
+      bottomPad.style.height = Math.max(0, total - end * rowHeight) + 'px';
+      const body = topPad.nextElementSibling;
+      const frag = document.createDocumentFragment();
+      const wrap = document.createElement('div');
+      let html = '';
+      for (let i = start; i < end; i++) html += renderRow(data[i], i);
+      wrap.innerHTML = html;
+      while (wrap.firstChild) frag.appendChild(wrap.firstChild);
+      body.replaceChildren(frag);
+    }
+
+    build();
+    let raf = null;
+    container.addEventListener('scroll', () => {
+      if (raf) return;
+      raf = requestAnimationFrame(() => { raf = null; layout(); });
+    }, { passive: true });
+    if (typeof ResizeObserver !== 'undefined') {
+      new ResizeObserver(() => layout()).observe(container);
+    }
+    return {
+      update(newItems) { data = newItems || []; layout(); },
+      refresh: layout
+    };
+  }
+
   function imageDataUrl(file, maxPx, quality) {
     return new Promise((resolve, reject) => {
       const reader = new FileReader();
@@ -521,7 +595,39 @@
           canvas.width = Math.max(1, Math.round(img.width * ratio));
           canvas.height = Math.max(1, Math.round(img.height * ratio));
           canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
-          resolve(canvas.toDataURL('image/jpeg', quality || 0.82));
+          /* WebP d'abord (plus léger), JPEG en secours ; limite dure 80 Ko. */
+          const MAX_BLOB = 80 * 1024;
+          const finish = (dataUrl) => {
+            if (dataUrl.length <= MAX_BLOB) { resolve(dataUrl); return; }
+            let q = quality || 0.82;
+            const shrink = () => {
+              if (q <= 0.3) {
+                const smaller = document.createElement('canvas');
+                smaller.width = Math.max(1, Math.round(canvas.width * 0.7));
+                smaller.height = Math.max(1, Math.round(canvas.height * 0.7));
+                smaller.getContext('2d').drawImage(canvas, 0, 0, smaller.width, smaller.height);
+                canvas.width = smaller.width; canvas.height = smaller.height;
+                canvas.getContext('2d').drawImage(smaller, 0, 0);
+                q = 0.82;
+              } else { q -= 0.12; }
+              canvas.toBlob((blob) => {
+                if (blob && blob.size <= MAX_BLOB) {
+                  const fr = new FileReader();
+                  fr.onload = () => resolve(fr.result);
+                  fr.readAsDataURL(blob);
+                } else if (blob) shrink();
+                else resolve(canvas.toDataURL('image/jpeg', 0.85));
+              }, 'image/webp', q);
+            };
+            shrink();
+          };
+          canvas.toBlob((blob) => {
+            if (blob && blob.type === 'image/webp') {
+              const fr = new FileReader();
+              fr.onload = () => finish(fr.result);
+              fr.readAsDataURL(blob);
+            } else finish(canvas.toDataURL('image/jpeg', quality || 0.82));
+          }, 'image/webp', quality || 0.82);
         };
         img.onerror = () => reject(new Error('Image illisible'));
         img.src = reader.result;
@@ -702,6 +808,7 @@
     expectedForStudent, paidForStudent, monthKey, barcode39, attendanceInPeriod,
     conductFor, termPeriod, receiptsTotal, salariesTotal, expensesTotal, treasuryBalance,
     staffById, allStaff, allowedClasses, parseCSV, pickField, parseDateFR, imageDataUrl, logoHTML,
+    debounce, patch, virtualList,
     normKey, csvEscape, downloadFile, paymentReminder, openWhatsApp, guardWrite, audit,
     scheduleOfClass, aidForStudent, aidLabel, dueForStudent, nextTranche, overdueForStudent, paymentStatus, lateDays, aidRate, fullDueBase
   };

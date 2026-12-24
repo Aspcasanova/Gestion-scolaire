@@ -1,8 +1,15 @@
-const CACHE_NAME = "kalanko-v67";
+const CACHE_NAME = "kalanko-v68";
+const SHELL_CACHE = "kalanko-shell-v68";
+const IMG_CACHE = "kalanko-img-v68";
+const KEEP_CACHES = [CACHE_NAME, SHELL_CACHE, IMG_CACHE];
 const ASSETS = [
   './',
   './manifest.json',
   './css/styles.css',
+  './css/tokens.css',
+  './css/base.css',
+  './css/components.css',
+  './css/login.css',
   './js/security.js',
   './js/db.js',
   './js/utils.js',
@@ -49,7 +56,7 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+      Promise.all(keys.filter((k) => !KEEP_CACHES.includes(k)).map((k) => caches.delete(k)))
     ).then(() => self.clients.claim())
   );
 });
@@ -77,7 +84,7 @@ self.addEventListener('fetch', (event) => {
         const network = fetch(event.request).then((response) => {
           if (response && response.status === 200 && !response.redirected) {
             const clone = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+            caches.open(SHELL_CACHE).then((cache) => cache.put(event.request, clone));
           }
           return response;
         }).catch(() => cached || caches.match('./'));
@@ -92,7 +99,8 @@ self.addEventListener('fetch', (event) => {
       const network = fetch(event.request).then((response) => {
         if (response && response.status === 200 && response.type === 'basic') {
           const clone = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+          const dest = /\.(png|jpe?g|webp|gif|svg|ico)$/i.test(url.pathname) ? IMG_CACHE : CACHE_NAME;
+          caches.open(dest).then((cache) => cache.put(event.request, clone));
         }
         return response;
       }).catch(() => cached || caches.match('./'));

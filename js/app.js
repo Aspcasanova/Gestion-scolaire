@@ -67,57 +67,74 @@
     const hasGoogle = !!U.Google.clientId();
     wrap.innerHTML = `
       <div class="login-screen">
-        <div class="login-card">
-          <div class="logo">🎓</div>
-          <h1>Kalanko Écoles</h1>
-          <p class="sub">Plateforme de gestion scolaire multi-établissements</p>
-          <div class="form-actions" style="justify-content:center;margin:12px 0 4px">
-            <button class="btn" id="tab-inscription" type="button">🏫 Créer une école</button>
-            <button class="btn secondary" id="tab-connexion" type="button">🔑 Se connecter</button>
+        <div class="login-hero">
+          <div class="brand">
+            <div class="logo-badge">🎓</div>
+            <div class="name">Kalanko <span style="color:var(--c-accent-2)">Écoles</span></div>
           </div>
+          <h1>La gestion de votre école,<br><span class="gold">simple et professionnelle.</span></h1>
+          <p class="tagline">Élèves, notes, bulletins, présences, paiements et salaires — tout fonctionne même sans internet, sur téléphone comme sur ordinateur.</p>
+          <ul class="features">
+            <li><span class="fi">📚</span><span><b>Notes & bulletins</b> — moyennes, rangs et bulletins imprimables en un clic.</span></li>
+            <li><span class="fi">💳</span><span><b>Paiements & reçus</b> — suivi des scolarités, échéanciers, reçus numérotés.</span></li>
+            <li><span class="fi">💵</span><span><b>Salaires signés</b> — versements confirmés par le bénéficiaire, reçu à double signature.</span></li>
+            <li><span class="fi">📴</span><span><b>Hors ligne</b> — vos données restent sur l'appareil, sauvegarde cloud en un clic.</span></li>
+          </ul>
+          <div class="made-in">🇲🇱 Conçu pour les écoles privées du Mali — FCFA</div>
+        </div>
+        <div class="login-panel">
+          <div class="login-card">
+            <p class="sub">Bienvenue ! Connectez-vous avec votre compte Google autorisé, ou créez votre école.</p>
+            <div class="form-actions" style="justify-content:center;margin:12px 0 4px">
+              <button class="btn" id="tab-inscription" type="button">🏫 Créer une école</button>
+              <button class="btn secondary" id="tab-connexion" type="button">🔑 Se connecter</button>
+            </div>
 
-          <div id="panel-inscription" style="display:none">
-            <p style="text-align:center;font-size:12.5px;color:var(--muted);margin:6px 0">
-              Créez votre école et votre compte : vous accédez immédiatement à la configuration de votre établissement.</p>
-            <form id="signup-form">
-              <div class="field" style="margin-bottom:10px">
-                <label>Nom de l'école *</label>
-                <input name="schoolName" required placeholder="Complexe Scolaire …">
-              </div>
-              <div class="form-grid">
-                <div class="field" style="margin-bottom:10px"><label>Ville / quartier</label>
-                  <input name="city" placeholder="Bamako, Mali"></div>
-                <div class="field" style="margin-bottom:10px"><label>Vous êtes</label>
-                  <select name="role"><option value="promoteur">Promoteur</option><option value="directeur">Directeur</option></select></div>
-              </div>
-              <div class="field" style="margin-bottom:10px">
-                <label>Nom complet *</label>
-                <input name="responsible" required placeholder="M./Mme …">
-              </div>
-              <div class="field" style="margin-bottom:14px">
-                <label>Email Google (Gmail) * — servira à se connecter</label>
-                <input name="googleEmail" type="email" required placeholder="vous@gmail.com">
-              </div>
-              <button class="btn" style="width:100%;justify-content:center">🏫 Créer mon école et mon compte</button>
-            </form>
-          </div>
+            <div id="panel-inscription" style="display:none">
+              <p style="text-align:center;font-size:12.5px;margin:6px 0">
+                Créez votre école et votre compte : vous accédez immédiatement à la configuration de votre établissement.</p>
+              <form id="signup-form">
+                <div class="field" style="margin-bottom:10px">
+                  <label>Nom de l'école *</label>
+                  <input name="schoolName" required placeholder="Complexe Scolaire …">
+                </div>
+                <div class="form-grid">
+                  <div class="field" style="margin-bottom:10px"><label>Ville / quartier</label>
+                    <input name="city" placeholder="Bamako, Mali"></div>
+                  <div class="field" style="margin-bottom:10px"><label>Vous êtes</label>
+                    <select name="role"><option value="promoteur">Promoteur</option><option value="directeur">Directeur</option></select></div>
+                </div>
+                <div class="field" style="margin-bottom:10px">
+                  <label>Nom complet *</label>
+                  <input name="responsible" required placeholder="M./Mme …">
+                </div>
+                <div class="field" style="margin-bottom:14px">
+                  <label>Email Google (Gmail) * — servira à se connecter</label>
+                  <input name="googleEmail" type="email" required placeholder="vous@gmail.com">
+                </div>
+                <button class="btn" style="width:100%;justify-content:center">🏫 Créer mon école et mon compte</button>
+              </form>
+            </div>
 
-          <div id="panel-connexion">
-            ${hasGoogle ? `
-            <p style="text-align:center;font-size:12.5px;color:var(--muted);margin:6px 0">
-              Connexion uniquement par Google, avec un email autorisé par le promoteur ou le directeur.</p>
-            <div id="gsi-login" style="display:flex;justify-content:center;margin:10px 0"></div>
-            <p style="text-align:center;font-size:12px;color:var(--muted);margin-top:8px">
-              Pas encore autorisé ? Demandez au promoteur de créer votre compte<br>(Paramètres → Utilisateurs : email Google + rôle).</p>
-            ` : `
-            <p style="text-align:center;font-size:12.5px;color:var(--muted);margin:6px 0">
-              Recherche de la configuration Google… si le bouton n'apparaît pas, la connexion doit être activée une seule fois.</p>
-            <div id="gsi-login" style="display:flex;justify-content:center;margin:10px 0"></div>
-            <p style="text-align:center"><a class="btn secondary" href="#/admin" style="text-decoration:none">⚙️ Activer la connexion Google</a></p>
-            `}
+            <div id="panel-connexion">
+              ${hasGoogle ? `
+              <p style="text-align:center;font-size:12.5px;margin:6px 0">
+                Connexion uniquement par Google, avec un email autorisé par le promoteur ou le directeur.</p>
+              <div id="gsi-login" style="display:flex;justify-content:center;margin:10px 0"></div>
+              <p style="text-align:center;font-size:12px;margin-top:8px">
+                Pas encore autorisé ? Demandez au promoteur de créer votre compte<br>(Paramètres → Utilisateurs : email Google + rôle).</p>
+              ` : `
+              <p style="text-align:center;font-size:12.5px;margin:6px 0">
+                Recherche de la configuration Google… si le bouton n'apparaît pas, la connexion doit être activée une seule fois.</p>
+              <div id="gsi-login" style="display:flex;justify-content:center;margin:10px 0"></div>
+              <p style="text-align:center"><a class="btn secondary" href="#/admin" style="text-decoration:none">⚙️ Activer la connexion Google</a></p>
+              `}
+            </div>
+            <div class="login-foot">
+              <div><a href="#/super">🛰️ Console Super</a> · <a href="/confidentialite.html" target="_blank" rel="noopener">Politique de confidentialité</a></div>
+              <div style="margin-top:4px">Version ${U.Remote ? U.Remote.APP_VERSION : '?'} · 🇲🇱 Fait au Mali</div>
+            </div>
           </div>
-          <p style="text-align:center;margin:6px 0 0"><a href="#/super" style="font-size:12px;color:var(--muted)">🛰️ Console Super</a></p>
-          <p style="text-align:center;margin:8px 0 0;font-size:11px;color:var(--muted)">Version ${U.Remote ? U.Remote.APP_VERSION : '?'} · <a href="/confidentialite.html" target="_blank" rel="noopener" style="color:var(--muted)">Politique de confidentialité</a></p>
         </div>
       </div>`;
 
@@ -175,6 +192,7 @@
     }
     showPanel('con');
   }
+
 
   /* Connexion par compte Google : l'email doit avoir été rattaché par le
      promoteur (Paramètres > Utilisateurs) ou être celui du propriétaire. */
@@ -556,7 +574,13 @@
     view.classList.remove('page-enter');
     void view.offsetWidth;
     view.classList.add('page-enter');
-    r.render()(view, params);
+    try {
+      r.render()(view, params);
+    } catch (err) {
+      console.error('Erreur vue ' + key, err);
+      try { DB.audit('Erreur', `Vue « ${key} » : ${err && err.message ? err.message : 'erreur inconnue'}`); } catch (e) { /* noop */ }
+      view.innerHTML = `<div class="card empty"><div class="ico">⚠️</div><h3>Une erreur est survenue, rechargez</h3><p>La page « ${U.esc(r.title)} » n'a pas pu s'afficher. Rechargez l'application (F5) ; vos données sont sauvegardées.</p><div class="form-actions" style="justify-content:center"><button class="btn" onclick="location.reload()">🔄 Recharger</button></div></div>`;
+    }
     document.title = `${r.title} — Kalanko Écoles`;
   }
 

@@ -1,0 +1,86 @@
+/* ============================================================
+   Kalanko Écoles — base.css (v68)
+   Reset moderne, typographie, focus visible, confort de lecture.
+   Layers : reset → base → (components dans components.css).
+   ============================================================ */
+
+@layer reset, base;
+
+@layer reset {
+  *, *::before, *::after { box-sizing: border-box; }
+  * { margin: 0; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { min-height: 100vh; line-height: 1.55; -webkit-font-smoothing: antialiased; }
+  img, picture, svg, canvas { display: block; max-width: 100%; }
+  input, button, textarea, select { font: inherit; color: inherit; }
+  button { cursor: pointer; background: none; border: none; padding: 0; }
+  p, h1, h2, h3, h4 { overflow-wrap: break-word; }
+  table { border-collapse: collapse; }
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    font-family: var(--font-ui);
+    font-size: 14px;
+    color: var(--c-text);
+    background: var(--c-bg);
+  }
+
+  /* Échelle typographique premium */
+  h1, h2, h3, h4 { font-family: var(--font-head); font-weight: 600; letter-spacing: -0.01em; }
+  h1 { font-size: 28px; line-height: 1.2; }
+  h2 { font-size: 22px; line-height: 1.25; }
+  h3 { font-size: 18px; line-height: 1.3; }
+  h4 { font-size: 15px; line-height: 1.35; }
+  small { font-size: 12px; }
+
+  /* Focus visible or, accessible au clavier */
+  :focus-visible {
+    outline: 2px solid var(--c-accent);
+    outline-offset: 2px;
+    border-radius: var(--r-sm);
+  }
+  ::selection { background: var(--c-accent-soft); }
+
+  /* Scrollbars discrètes */
+  * { scrollbar-width: thin; scrollbar-color: var(--c-border) transparent; }
+
+  /* Contenu hors écran : le navigateur saute son rendu (perf scroll) */
+  .cv-auto { content-visibility: auto; contain-intrinsic-size: auto 44px; }
+
+  /* Squelettes (shimmer, pas de spinner) */
+  .skeleton {
+    position: relative;
+    overflow: hidden;
+    background: var(--c-border);
+    border-radius: var(--r-sm);
+    min-height: 14px;
+  }
+  .skeleton::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    transform: translateX(-100%);
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.45), transparent);
+    animation: k-shimmer 1.4s infinite;
+  }
+  @keyframes k-shimmer { 100% { transform: translateX(100%); } }
+
+  /* Transition d'entrée des vues (fallback View Transitions) */
+  .view-enter { animation: k-view-in var(--dur) var(--ease-out) both; }
+  @keyframes k-view-in {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: none; }
+  }
+}
+
+/* Accessibilité : mouvement réduit → aucune animation */
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

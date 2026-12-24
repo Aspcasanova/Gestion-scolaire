@@ -1,0 +1,171 @@
+/* ============================================================
+   Kalanko Écoles — components.css (v68)
+   Surcouche premium des composants existants (styles.css fournit
+   la structure ; ce fichier ajoute le raffinement visuel).
+   ============================================================ */
+
+/* ---------- Cartes ---------- */
+.card {
+  transition: border-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
+}
+.card:hover {
+  border-color: rgba(201, 162, 39, 0.45);
+  box-shadow: var(--sh-md);
+}
+
+/* ---------- Boutons ---------- */
+.btn {
+  transition: transform var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out),
+    background var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), filter var(--dur-fast) var(--ease-out);
+}
+.btn:active { transform: scale(0.97); }
+.btn[disabled], .btn.disabled { opacity: 0.55; pointer-events: none; }
+.btn:not(.secondary):not(.danger):not(.small) {
+  background: linear-gradient(135deg, var(--c-navy) 0%, var(--c-navy-2) 100%);
+  border: none;
+  color: #fff;
+  box-shadow: var(--sh-sm);
+}
+.btn:not(.secondary):not(.danger):not(.small):hover {
+  box-shadow: var(--sh-md), 0 0 0 1px rgba(201, 162, 39, 0.35);
+  transform: translateY(-1px);
+}
+.btn.secondary {
+  background: var(--c-surface);
+  border: 1px solid var(--c-border);
+  color: var(--c-navy);
+}
+.btn.secondary:hover { border-color: var(--c-accent); box-shadow: var(--sh-sm); }
+.btn.danger { background: var(--c-danger); border: none; color: #fff; }
+.btn.danger:hover { filter: brightness(1.08); box-shadow: var(--sh-md); }
+
+/* ---------- Sidebar / navigation ---------- */
+.sidebar .nav-item {
+  position: relative;
+  border-radius: var(--r-sm);
+  transition: background var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+}
+.sidebar .nav-item:hover { transform: translateY(-1px); box-shadow: var(--sh-sm); }
+.sidebar .nav-item.active,
+.sidebar .nav-item[aria-current="page"] {
+  background: var(--c-navy-2);
+  color: #fff;
+  box-shadow: var(--sh-sm);
+}
+.sidebar .nav-item.active::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 6px;
+  bottom: 6px;
+  width: 3px;
+  border-radius: var(--r-full);
+  background: linear-gradient(180deg, var(--c-accent), var(--c-accent-2));
+}
+
+/* ---------- Tables ---------- */
+.table-wrap table { width: 100%; }
+.table-wrap thead th {
+  position: sticky;
+  top: 0;
+  background: var(--c-surface);
+  z-index: 1;
+  font-weight: 700;
+  font-size: 12px;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--c-muted);
+  border-bottom: 1px solid var(--c-border);
+}
+.table-wrap tbody tr { transition: background var(--dur-fast) var(--ease-out); }
+.table-wrap tbody tr:nth-child(even) { background: color-mix(in srgb, var(--c-bg) 55%, transparent); }
+.table-wrap tbody tr:hover {
+  background: var(--c-accent-soft);
+  box-shadow: inset 3px 0 0 var(--c-accent);
+}
+
+/* ---------- Stats / dashboard ---------- */
+.grid-stats .stat, .stat {
+  transition: transform var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out);
+}
+.grid-stats .stat:hover, .stat:hover {
+  transform: translateY(-2px);
+  border-color: rgba(201, 162, 39, 0.5);
+  box-shadow: var(--sh-md);
+}
+
+/* ---------- Badges ---------- */
+.badge { border-radius: var(--r-full); font-weight: 600; letter-spacing: 0.01em; }
+
+/* ---------- Modales ---------- */
+.modal-overlay {
+  background: rgba(8, 15, 31, 0.55);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  animation: k-modal-fade var(--dur-fast) var(--ease-out) both;
+}
+.modal-overlay .modal, .modal-overlay > div {
+  animation: k-modal-spring var(--dur) var(--ease-out) both;
+}
+@keyframes k-modal-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes k-modal-spring {
+  from { opacity: 0; transform: scale(0.96) translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* ---------- Toasts ---------- */
+#toast-container .toast {
+  animation: k-toast-in var(--dur) var(--ease-out) both;
+  box-shadow: var(--sh-lg);
+  border-radius: var(--r-md);
+}
+@keyframes k-toast-in {
+  from { opacity: 0; transform: translateX(24px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* ---------- Champs de formulaire ---------- */
+.field input, .field select, .field textarea {
+  transition: border-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
+  border-radius: var(--r-sm);
+}
+.field input:focus, .field select:focus, .field textarea:focus {
+  border-color: var(--c-accent);
+  box-shadow: 0 0 0 2px rgba(201, 162, 39, 0.25);
+  outline: none;
+}
+.field input[aria-invalid="true"], .field .input-error {
+  border-color: var(--c-danger);
+  box-shadow: 0 0 0 2px rgba(185, 28, 28, 0.15);
+}
+
+/* ---------- En-tête applicatif ---------- */
+.app-header {
+  background: linear-gradient(90deg, var(--c-navy) 0%, var(--c-navy-2) 100%);
+  color: #fff;
+}
+.app-header .user-chip { color: rgba(255, 255, 255, 0.92); }
+.app-header .icon-btn { color: #fff; }
+.app-header #school-switcher {
+  background: rgba(255, 255, 255, 0.10);
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: var(--r-full);
+}
+
+/* Cloche de notifications : badge animé */
+#btn-notifs { animation: k-bell var(--dur-slow) var(--ease-out) both; }
+#btn-notifs span {
+  animation: k-badge-pop var(--dur) var(--ease-out) both;
+}
+@keyframes k-bell { from { opacity: 0; transform: scale(0.8); } to { opacity: 1; transform: none; } }
+@keyframes k-badge-pop { 0% { transform: scale(0); } 70% { transform: scale(1.25); } 100% { transform: scale(1); } }
+
+/* ---------- Empty states ---------- */
+.empty { text-align: center; color: var(--c-muted); }
+.empty .ico { font-size: 34px; filter: grayscale(0.2); }
+
+/* ---------- Impression : aucune décoration ---------- */
+@media print {
+  .card, .btn, .sidebar, .app-header { box-shadow: none !important; animation: none !important; }
+}

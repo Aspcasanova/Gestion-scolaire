@@ -1,0 +1,141 @@
+/* ============================================================
+   Kalanko Écoles — Design tokens (v68)
+   Palette premium « école privée haut de gamme » : navy profond + or.
+   Ce fichier ne remplace pas styles.css : il définit les tokens du
+   design system et remappe les variables historiques pour que toute
+   l'application en profite (y compris le mode sombre).
+   ============================================================ */
+
+:root {
+  /* Couleurs de marque */
+  --c-navy: #0B1F3A;
+  --c-navy-2: #132B4D;
+  --c-navy-3: #1B3A66;
+  --c-accent: #C9A227;
+  --c-accent-2: #E5C158;
+  --c-accent-soft: rgba(201, 162, 39, 0.12);
+
+  /* Surfaces & texte */
+  --c-bg: #F6F7FB;
+  --c-surface: #FFFFFF;
+  --c-text: #0F172A;
+  --c-muted: #64748B;
+  --c-border: #E2E8F0;
+
+  /* États */
+  --c-success: #15803D;
+  --c-success-light: #E8F6EE;
+  --c-warn: #B45309;
+  --c-warn-light: #FDF3E3;
+  --c-danger: #B91C1C;
+  --c-danger-light: #FDECEA;
+  --c-info: #1D4ED8;
+  --c-info-light: #EAF0FE;
+
+  /* Espacements (base 4px) */
+  --s-1: 4px;  --s-2: 8px;  --s-3: 12px; --s-4: 16px;
+  --s-5: 20px; --s-6: 24px; --s-8: 32px;  --s-10: 40px; --s-12: 48px;
+
+  /* Rayons */
+  --r-sm: 6px; --r-md: 10px; --r-lg: 16px; --r-full: 999px;
+
+  /* Ombres */
+  --sh-sm: 0 1px 2px rgba(11, 31, 58, 0.06);
+  --sh-md: 0 2px 6px rgba(11, 31, 58, 0.08), 0 8px 24px rgba(11, 31, 58, 0.08);
+  --sh-lg: 0 4px 12px rgba(11, 31, 58, 0.10), 0 20px 48px rgba(11, 31, 58, 0.14);
+  --sh-glow: 0 0 0 3px rgba(201, 162, 39, 0.28), 0 4px 18px rgba(201, 162, 39, 0.35);
+
+  /* Transitions */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-fast: 150ms;
+  --dur: 250ms;
+  --dur-slow: 400ms;
+
+  /* Typographie */
+  --font-ui: 'Manrope', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-head: 'Fraunces', Georgia, 'Times New Roman', serif;
+
+  /* Remappage des variables historiques de styles.css :
+     toute la vue existante adopte la nouvelle identité sans être réécrite. */
+  --bg: var(--c-bg);
+  --bg-soft: #FBFCFE;
+  --card: var(--c-surface);
+  --text: var(--c-text);
+  --text-strong: #080F1F;
+  --muted: var(--c-muted);
+  --border: var(--c-border);
+  --border-strong: #CBD5E1;
+  --primary: var(--c-navy);
+  --green: var(--c-navy);
+  --green-600: var(--c-navy-2);
+  --green-800: var(--c-navy);
+  --green-900: #081527;
+  --green-light: var(--c-info-light);
+  --gold: var(--c-accent);
+  --gold-soft: var(--c-accent-soft);
+  --radius: var(--r-md);
+  --radius-lg: var(--r-lg);
+  --radius-sm: var(--r-sm);
+  --shadow-xs: var(--sh-sm);
+  --shadow: var(--sh-md);
+  --shadow-lg: var(--sh-lg);
+  --ok: var(--c-success);
+  --ok-light: var(--c-success-light);
+  --danger: var(--c-danger);
+  --danger-light: var(--c-danger-light);
+  --warn: var(--c-warn);
+  --warn-light: var(--c-warn-light);
+  --info: var(--c-info);
+  --info-light: var(--c-info-light);
+}
+
+/* ---------- Mode sombre (automatique + [data-theme="dark"]) ---------- */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --c-bg: #0A1220;
+    --c-surface: #101B2E;
+    --c-text: #E6EBF4;
+    --c-muted: #8FA0B8;
+    --c-border: #1E2C44;
+    --c-text-strong: #F4F7FC;
+    --c-accent-soft: rgba(201, 162, 39, 0.16);
+    --c-success-light: rgba(21, 128, 61, 0.18);
+    --c-warn-light: rgba(180, 83, 9, 0.18);
+    --c-danger-light: rgba(185, 28, 28, 0.20);
+    --c-info-light: rgba(29, 78, 216, 0.20);
+    --sh-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+    --sh-md: 0 2px 6px rgba(0, 0, 0, 0.45), 0 8px 24px rgba(0, 0, 0, 0.45);
+    --sh-lg: 0 4px 12px rgba(0, 0, 0, 0.5), 0 20px 48px rgba(0, 0, 0, 0.55);
+    --bg: var(--c-bg);
+    --bg-soft: #0D1728;
+    --card: var(--c-surface);
+    --text: var(--c-text);
+    --text-strong: var(--c-text-strong);
+    --muted: var(--c-muted);
+    --border: var(--c-border);
+    --border-strong: #2A3A56;
+    --green-light: var(--c-info-light);
+    --gold-soft: var(--c-accent-soft);
+    --ok-light: var(--c-success-light);
+    --danger-light: var(--c-danger-light);
+    --warn-light: var(--c-warn-light);
+    --info-light: var(--c-info-light);
+  }
+}
+[data-theme="dark"] {
+  --c-bg: #0A1220;
+  --c-surface: #101B2E;
+  --c-text: #E6EBF4;
+  --c-muted: #8FA0B8;
+  --c-border: #1E2C44;
+  --c-text-strong: #F4F7FC;
+  --c-accent-soft: rgba(201, 162, 39, 0.16);
+  --bg: var(--c-bg);
+  --bg-soft: #0D1728;
+  --card: var(--c-surface);
+  --text: var(--c-text);
+  --text-strong: var(--c-text-strong);
+  --muted: var(--c-muted);
+  --border: var(--c-border);
+  --border-strong: #2A3A56;
+}
