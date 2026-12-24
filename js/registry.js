@@ -8,14 +8,21 @@
 
   const API = '/api/registry';
   const HEARTBEAT_MS = 60000;
-  const APP_VERSION = 'v68';
+  const APP_VERSION = 'v69';
   const UPDATE_KEY = 'gs_update_flag';
   const SUB_KEY = 'gs_sub_flag';
 
   function instanceId() {
     const p = DB.platform();
     if (!p.instanceId) {
-      p.instanceId = 'inst-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+      /* Kit d'installation : l'URL kalanko.com/?inst=inst-xxxx pré-enregistre
+         l'identifiant fourni par le super-utilisateur — le heartbeat de cette
+         installation correspond alors à l'école pré-enregistrée dans la
+         Console Super (badge 🆕 → installation réelle). */
+      let fromUrl = '';
+      try { fromUrl = String(new URLSearchParams(location.search).get('inst') || '').trim(); } catch (e) { /* URL indisponible */ }
+      p.instanceId = /^inst-[a-z0-9-]{4,60}$/.test(fromUrl) ? fromUrl
+        : 'inst-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
       DB.savePlatform();
     }
     return p.instanceId;
@@ -57,6 +64,34 @@
     bannerEl.innerHTML = maintenance
       ? '🛠️ ' + U.esc(text || 'Application en maintenance par le super-utilisateur.')
       : '📢 ' + U.esc(text);
+  }
+
+  /* Bandeau « mise à jour disponible » : notes de version + bouton
+     Redémarrer qui envoie l'accusé de réception (release_ack) au serveur. */
+  function showReleaseBanner(version, notes) {
+    if (!document.body) return;
+    let el = document.getElementById('gs-release-banner');
+    if (el) el.remove();
+    el = document.createElement('div');
+    el.id = 'gs-release-banner';
+    el.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:9999;padding:10px 14px;text-align:center;font-size:13px;font-weight:600;background:#1f618d;color:#fff;box-shadow:0 2px 8px rgba(0,0,0,.18)';
+    const btn = document.createElement('button');
+    btn.textContent = '🔄 Redémarrer pour mettre à jour';
+    btn.style.cssText = 'margin-left:10px;padding:4px 12px;border:none;border-radius:999px;background:#fff;color:#1f618d;font-weight:700;cursor:pointer';
+    btn.onclick = () => {
+      btn.disabled = true;
+      btn.textContent = 'Mise à jour en cours…';
+      fetch(API, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ adminKey: '', target: instanceId(), action: 'release_ack', version })
+      }).catch(() => { /* hors ligne : le rechargement reste prioritaire */ });
+      U.toast('Mise à jour ' + version + ' en cours…', 'success');
+      setTimeout(() => location.reload(), 900);
+    };
+    el.textContent = '⬆️ Mise à jour ' + version + ' disponible' + (notes ? ' — ' + notes : '');
+    el.appendChild(btn);
+    document.body.appendChild(el);
   }
 
   function forceReload() {
@@ -131,6 +166,12 @@
         return;
       }
       showBanner(out.message || '', out.maintenance);
+      if (out.releaseVersion && out.releaseVersion !== APP_VERSION) {
+        showReleaseBanner(out.releaseVersion, out.releaseNotes || '');
+      } else {
+        const rb = document.getElementById('gs-release-banner');
+        if (rb) rb.remove();
+      }
       if (out.updateFlag && out.updateFlag !== localStorage.getItem(UPDATE_KEY)) {
         localStorage.setItem(UPDATE_KEY, out.updateFlag);
         forceReload();

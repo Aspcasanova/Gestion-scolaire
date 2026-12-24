@@ -33,6 +33,8 @@ async function ensureSchema(db) {
     )`)
   ]);
   for (const col of ['sub_state TEXT', 'sub_until TEXT', 'sub_flag TEXT',
+    'preregistered INTEGER DEFAULT 0', 'director_email TEXT', 'director_phone TEXT',
+    'region TEXT', 'school_type TEXT', 'school_year TEXT',
     'revenue_month INTEGER DEFAULT 0', 'unpaid_total INTEGER DEFAULT 0', 'late_count INTEGER DEFAULT 0', 'presence_rate INTEGER DEFAULT -1',
     'first_seen TEXT']) {
     try { await db.prepare('ALTER TABLE registry ADD COLUMN ' + col).run(); } catch (e) { /* colonne déjà présente */ }
@@ -60,6 +62,13 @@ async function ensureSchema(db) {
       key TEXT PRIMARY KEY,
       value TEXT
     )`),
+    db.prepare(`CREATE TABLE IF NOT EXISTS admin_actions (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      instance_id TEXT,
+      action TEXT,
+      payload TEXT,
+      created_at TEXT
+    )`),
     db.prepare(`CREATE TABLE IF NOT EXISTS cloud_history (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       account_key TEXT NOT NULL,
@@ -76,6 +85,29 @@ function checkAdmin(env, key) {
   }
   if (String(key || '') !== String(env.ADMIN_KEY)) return { ok: false, error: "Clé d'administration incorrecte" };
   return { ok: true };
+}
+
+
+/* Traçabilité : chaque action du super-utilisateur est historisée. */
+async function logAction(db, instanceId, action, payload) {
+  try {
+    await db.prepare('INSERT INTO admin_actions (instance_id, action, payload, created_at) VALUES (?1, ?2, ?3, ?4)')
+      .bind(String(instanceId || '').slice(0, 60), String(action || '').slice(0, 40),
+        JSON.stringify(payload || {}).slice(0, 500), new Date().toISOString()).run();
+  } catch (e) { /* l'historique ne doit jamais bloquer une action */ }
+}
+
+/* Objet « release » centralisé : version courante, notes, ciblage. */
+async function getRelease(db) {
+  const out = { version: '', notes: '', deployedAt: '', target: '' };
+  try {
+    for (const [k, f] of [['current_release_version', 'version'], ['release_notes', 'notes'],
+      ['release_deployed_at', 'deployedAt'], ['release_target', 'target']]) {
+      const row = await db.prepare('SELECT value FROM platform_settings WHERE key = ?1').bind(k).first();
+      if (row && row.value) out[f] = row.value;
+    }
+  } catch (e) { /* release absent : aucune contrainte */ }
+  return out;
 }
 
 /* Heartbeat d'une installation : met à jour ses informations et renvoie
@@ -144,9 +176,72 @@ export async function onRequestPost({ request, env }) {
           env.DB.prepare('DELETE FROM cloud_backups WHERE account_key = ?1').bind(key),
           env.DB.prepare('DELETE FROM cloud_history WHERE account_key = ?1').bind(key)
         ]);
+      } else if (action === 'preregister_school') {
+        /* Pré-enregistrement : l'école apparaît immédiatement dans la Console
+           Super avec le badge 🆕, avant même la première installation. */
+        const iid = String(body.instanceId || '').trim().slice(0, 60);
+        if (!iid) return json({ error: 'instanceId manquant' }, 400);
+        const name = String(body.name || '').slice(0, 120) || 'École';
+        await env.DB.prepare(
+          `INSERT INTO registry (instance_id, school_name, promoteur, phone, version, last_seen, preregistered, director_email, director_phone, region, school_type, school_year, first_seen)
+           VALUES (?1, ?2, ?3, ?4, 'pending', NULL, 1, ?5, ?6, ?7, ?8, ?9, ?10)
+           ON CONFLICT(instance_id) DO UPDATE SET
+             school_name = ?2, promoteur = ?3, phone = ?4, preregistered = 1,
+             director_email = ?5, director_phone = ?6, region = ?7, school_type = ?8, school_year = ?9`
+        ).bind(iid, name,
+          String(body.directorName || '').slice(0, 120),
+          String(body.directorPhone || '').slice(0, 40),
+          String(body.directorEmail || '').slice(0, 120),
+          String(body.directorPhone || '').slice(0, 40),
+          String(body.region || '').slice(0, 60),
+          String(body.type || '').slice(0, 40),
+          String(body.year || '').slice(0, 20),
+          new Date().toISOString()
+        ).run();
+        await logAction(env.DB, iid, 'preregister_school', { name, region: body.region, directorEmail: body.directorEmail });
+        return json({ ok: true, instanceId: iid });
+      } else if (action === 'release_publish') {
+        /* Centre de déploiement : enregistre le release et pousse update_flag
+           sur les écoles ciblées. Retourne le nombre d'écoles impactées. */
+        const version = String(body.version || '').trim().slice(0, 20);
+        if (!version) return json({ error: 'Version manquante' }, 400);
+        const notes = String(body.notes || '').slice(0, 500);
+        const target = body.target && typeof body.target === 'object' ? body.target : { mode: 'all' };
+        const flag = String(Date.now());
+        const where = (() => {
+          switch (target.mode) {
+            case 'trial': return "WHERE sub_state IN ('essai', 'essai-fin') OR sub_state IS NULL OR sub_state = ''";
+            case 'active': return "WHERE sub_state IN ('actif', 'actif-fin')";
+            case 'expired': return "WHERE sub_state = 'expire'";
+            case 'versions_below': return 'WHERE version IS NOT NULL AND version <> \'pending\' AND version < ?1';
+            default: return '';
+          }
+        })();
+        let published = 0;
+        if (target.mode === 'versions_below') {
+          const cnt = await env.DB.prepare('SELECT COUNT(*) AS n FROM registry ' + where).bind(String(target.value || '')).first();
+          published = cnt ? cnt.n : 0;
+          if (published > 0) await env.DB.prepare('UPDATE registry SET update_flag = ?1 ' + where).bind(flag, String(target.value || '')).run();
+        } else {
+          const cnt = await env.DB.prepare('SELECT COUNT(*) AS n FROM registry ' + where).first();
+          published = cnt ? cnt.n : 0;
+          if (published > 0) await env.DB.prepare('UPDATE registry SET update_flag = ?1 ' + where).bind(flag).run();
+        }
+        const settings = [['current_release_version', version], ['release_notes', notes],
+          ['release_deployed_at', new Date().toISOString()], ['release_target', JSON.stringify(target)]];
+        for (const [k, v] of settings) {
+          await env.DB.prepare('INSERT INTO platform_settings (key, value) VALUES (?1, ?2) ON CONFLICT(key) DO UPDATE SET value = ?2').bind(k, v).run();
+        }
+        await logAction(env.DB, target.mode === 'all' ? 'all' : String(target.value || target.mode), 'release_publish', { version, target });
+        return json({ ok: true, published });
+      } else if (action === 'release_ack') {
+        /* L'école confirme avoir adopté la version publiée (bouton Redémarrer). */
+        await logAction(env.DB, target, 'release_ack', { version: String(body.version || '').slice(0, 20) });
+        return json({ ok: true });
       } else {
         return json({ error: 'Action inconnue' }, 400);
       }
+      await logAction(env.DB, target, action, body);
       return json({ ok: true });
     } catch (e) {
       return json({ error: 'Erreur base de données : ' + e.message }, 500);
@@ -191,15 +286,21 @@ export async function onRequestPost({ request, env }) {
       Number(body.presenceRate !== undefined ? body.presenceRate : -1),
       now
     ).run();
+    /* Matching automatique : la première installation réelle de l'école
+       (heartbeat avec le même instance_id) bascule le badge 🆕 → ⚪/🟢. */
+    try { await env.DB.prepare('UPDATE registry SET preregistered = 0 WHERE instance_id = ?1 AND preregistered = 1').bind(instanceId).run(); } catch (e) { /* colonne absente : ignoré */ }
     const row = await env.DB.prepare(
-      'SELECT message, maintenance, update_flag, sub_flag FROM registry WHERE instance_id = ?1'
+      'SELECT message, maintenance, update_flag, sub_flag, preregistered FROM registry WHERE instance_id = ?1'
     ).bind(instanceId).first();
+    const release = await getRelease(env.DB);
     return json({
       ok: true,
       message: (row && row.message) || '',
       maintenance: !!(row && row.maintenance),
       updateFlag: (row && row.update_flag) || '',
-      subFlag: (row && row.sub_flag) || ''
+      subFlag: (row && row.sub_flag) || '',
+      releaseVersion: release.version,
+      releaseNotes: release.notes
     });
   } catch (e) {
     return json({ error: 'Erreur base de données : ' + e.message }, 500);
@@ -229,7 +330,7 @@ export async function onRequestGet({ request, env }) {
   try {
     await ensureSchema(env.DB);
     const { results } = await env.DB.prepare(
-      'SELECT instance_id, school_name, promoteur, phone, students, teachers, classes, version, last_seen, message, maintenance, update_flag, cloud_key, sub_state, sub_until, sub_flag, revenue_month, unpaid_total, late_count, presence_rate, first_seen FROM registry ORDER BY last_seen DESC'
+      'SELECT instance_id, school_name, promoteur, phone, students, teachers, classes, version, last_seen, message, maintenance, update_flag, cloud_key, sub_state, sub_until, sub_flag, revenue_month, unpaid_total, late_count, presence_rate, first_seen, preregistered, director_email, director_phone, region, school_type, school_year FROM registry ORDER BY preregistered DESC, last_seen DESC'
     ).all();
     const instances = results || [];
     /* Instantané quotidien de la plateforme (croissance : écoles, élèves, recettes) */
@@ -244,7 +345,15 @@ export async function onRequestGet({ request, env }) {
     const hist = await env.DB.prepare(
       'SELECT day, schools, students, revenue_month FROM platform_history ORDER BY day ASC LIMIT 120'
     ).all();
-    return json({ ok: true, instances, history: (hist.results || []) });
+    let actions = [];
+    try {
+      const acts = await env.DB.prepare(
+        'SELECT instance_id, action, payload, created_at FROM admin_actions ORDER BY id DESC LIMIT 100'
+      ).all();
+      actions = acts.results || [];
+    } catch (e) { /* table absente : ignoré */ }
+    const release = await getRelease(env.DB);
+    return json({ ok: true, instances, history: (hist.results || []), actions, release });
   } catch (e) {
     return json({ error: 'Erreur base de données : ' + e.message }, 500);
   }

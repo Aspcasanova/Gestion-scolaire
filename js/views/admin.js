@@ -230,7 +230,11 @@
 
     if (window.Charts && Charts.animateCounters) Charts.animateCounters(view);
 
-    view.querySelector('#btn-school').onclick = () => internal.createSchoolForm((id) => askFolder(id, () => renderDashboard(view)));
+    view.querySelector('#btn-school').onclick = () => {
+      if (Views.newSchoolWizard) {
+        Views.newSchoolWizard((ok) => { if (ok) renderDashboard(view); });
+      } else internal.createSchoolForm((id) => askFolder(id, () => renderDashboard(view)));
+    };
 
     const manageBtn = view.querySelector('#btn-manage');
     if (manageBtn) manageBtn.onclick = () => { location.hash = '#/etablissements'; };
