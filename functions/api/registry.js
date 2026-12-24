@@ -289,6 +289,17 @@ export async function onRequestPost({ request, env }) {
     /* Matching automatique : la première installation réelle de l'école
        (heartbeat avec le même instance_id) bascule le badge 🆕 → ⚪/🟢. */
     try { await env.DB.prepare('UPDATE registry SET preregistered = 0 WHERE instance_id = ?1 AND preregistered = 1').bind(instanceId).run(); } catch (e) { /* colonne absente : ignoré */ }
+    /* Fusion des doublons : si l'école s'est installée sans le lien du Kit
+       (ou était déjà installée), sa fiche 🆕 pré-enregistrée (jamais connectée)
+       devient un doublon — on la retire au premier contact réel. */
+    try {
+      const dup = await env.DB.prepare(
+        "DELETE FROM registry WHERE preregistered = 1 AND version = 'pending' AND last_seen IS NULL AND instance_id <> ?1 AND LOWER(TRIM(school_name)) = LOWER(TRIM(?2))"
+      ).bind(instanceId, String(body.schoolName || '').slice(0, 120)).run();
+      if (dup && dup.meta && dup.meta.changes > 0) {
+        await logAction(env.DB, instanceId, 'merge_duplicate', { merged: dup.meta.changes, name: String(body.schoolName || '').slice(0, 120) });
+      }
+    } catch (e) { /* fusion impossible : les doublons restent nettoyables depuis la Console */ }
     const row = await env.DB.prepare(
       'SELECT message, maintenance, update_flag, sub_flag, preregistered FROM registry WHERE instance_id = ?1'
     ).bind(instanceId).first();
@@ -335,9 +346,10 @@ export async function onRequestGet({ request, env }) {
     const instances = results || [];
     /* Instantané quotidien de la plateforme (croissance : écoles, élèves, recettes) */
     const today = new Date().toISOString().slice(0, 10);
-    const schools = instances.length;
-    const students = instances.reduce((a, r) => a + (Number(r.students) || 0), 0);
-    const revenue = instances.reduce((a, r) => a + (Number(r.revenue_month) || 0), 0);
+    const installed = instances.filter((r) => Number(r.preregistered) !== 1);
+    const schools = installed.length;
+    const students = installed.reduce((a, r) => a + (Number(r.students) || 0), 0);
+    const revenue = installed.reduce((a, r) => a + (Number(r.revenue_month) || 0), 0);
     await env.DB.prepare(
       `INSERT INTO platform_history (day, schools, students, revenue_month) VALUES (?1, ?2, ?3, ?4)
        ON CONFLICT(day) DO UPDATE SET schools = ?2, students = ?3, revenue_month = ?4`

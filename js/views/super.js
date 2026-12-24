@@ -162,6 +162,7 @@
         effectifs, recettes du mois, impayés, présence. « En ligne » = heartbeat il y a moins de 5 minutes.
         Actualisation automatique toutes les 30 s.
       </p>
+      <div id="super-duplicates"></div>
       <div class="grid-stats" id="super-kpis"></div>
       <div class="chart-duo" id="super-growth" style="margin-top:2px"></div>
       <div class="chart-duo" style="margin-top:14px">
@@ -483,10 +484,11 @@
   }
 
   /* ---------- Croissance : fin ---------- */
-  function renderKpis(view, rows) {
+  function renderKpis(view, rows, allRows) {
     const box = view.querySelector('#super-kpis');
     if (!box) return;
-    const online = rows.filter(isOnline).length;
+    const full = allRows || rows;
+    const online = full.filter(isOnline).length;
     const active = rows.filter((r) => subGroup(r) === 'actif').length;
     const expiring = rows.filter((r) => subGroup(r) === 'expiring').length;
     const expired = rows.filter((r) => r.sub_state === 'expire').length;
@@ -495,9 +497,9 @@
     const outdated = rows.filter(isOutdated).length;
     const pending = rows.filter((r) => Number(r.preregistered) === 1).length;
     box.innerHTML = `
-      <div class="stat"><div class="ico green">🏫</div><div><div class="val" data-count="${rows.length}">0</div><div class="lbl">Écoles sur la plateforme</div></div></div>
+      <div class="stat"><div class="ico green">🏫</div><div><div class="val" data-count="${rows.length}">0</div><div class="lbl">Écoles installées</div></div></div>
       ${pending ? `<div class="stat"><div class="ico gold">🆕</div><div><div class="val" data-count="${pending}">0</div><div class="lbl">En attente d'installation</div></div></div>` : ''}
-      <div class="stat"><div class="ico ${online === rows.length ? 'green' : 'gold'}">📡</div><div><div class="val" data-count="${online}">0</div><div class="lbl">En ligne maintenant</div></div></div>
+      <div class="stat"><div class="ico ${online === full.length ? 'green' : 'gold'}">📡</div><div><div class="val" data-count="${online}">0</div><div class="lbl">En ligne maintenant</div></div></div>
       <div class="stat"><div class="ico green">💳</div><div><div class="val" data-count="${active}">0</div><div class="lbl">Abonnements actifs</div>${expiring ? `<span class="trend down">${expiring} expirent bientôt</span>` : ''}</div></div>
       <div class="stat"><div class="ico ${expired ? 'red' : 'blue'}">🔒</div><div><div class="val" data-count="${expired}">0</div><div class="lbl">Abonnements expirés</div></div></div>
       <div class="stat"><div class="ico blue">🧑‍🎓</div><div><div class="val" data-count="${students}">0</div><div class="lbl">Élèves (toutes écoles)</div></div></div>
@@ -515,7 +517,8 @@
   function renderHealth(view, rows) {
     const box = view.querySelector('#super-health');
     if (!box) return;
-    if (!rows.length) { box.innerHTML = '<p style="color:var(--muted);font-size:13px">Aucune école enregistrée.</p>'; return; }
+    rows = rows.filter((r) => Number(r.preregistered) !== 1);
+    if (!rows.length) { box.innerHTML = '<p style="color:var(--muted);font-size:13px">Aucune école installée pour le moment.</p>'; return; }
     const online = rows.filter(isOnline).length;
     const paying = rows.filter((r) => ['actif', 'actif-fin'].includes(r.sub_state)).length;
     const uptodate = rows.filter((r) => !isOutdated(r)).length;
@@ -534,7 +537,7 @@
     const box = view.querySelector('#super-alerts');
     if (!box) return;
     const alerts = [];
-    rows.forEach((r) => {
+    rows.filter((r) => Number(r.preregistered) !== 1).forEach((r) => {
       const name = r.school_name || 'École';
       if (r.sub_state === 'expire') alerts.push({ r, cls: 'danger', ico: '🔒', txt: `Abonnement expiré — saisie bloquée` });
       else if (subGroup(r) === 'expiring') alerts.push({ r, cls: 'warn', ico: '⏳', txt: `Abonnement expire bientôt${r.sub_until ? ' le ' + new Date(r.sub_until).toLocaleDateString('fr-FR') : ''}` });
@@ -569,6 +572,42 @@
       };
     });
     bindRowActions(view, box);
+  }
+
+  /* Noms (normalisés) ayant une fiche 🆕 ET une fiche réelle : doublons */
+  function duplicateNames(rows) {
+    const norm = (n) => String(n || '').trim().toLowerCase().replace(/\s+/g, ' ');
+    const real = new Set(rows.filter((r) => Number(r.preregistered) !== 1).map((r) => norm(r.school_name)));
+    return new Set(rows.filter((r) => Number(r.preregistered) === 1 && real.has(norm(r.school_name))).map((r) => norm(r.school_name)));
+  }
+
+  /* Carte de nettoyage des doublons : la fiche 🆕 (jamais connectée) est retirée,
+     la vraie école (connectée) reste la seule référence. */
+  function renderDuplicates(view, rows) {
+    const box = view.querySelector('#super-duplicates');
+    if (!box) return;
+    const names = duplicateNames(rows);
+    if (!names.size) { box.innerHTML = ''; return; }
+    const dupes = rows.filter((r) => Number(r.preregistered) === 1 && names.has(String(r.school_name || '').trim().toLowerCase().replace(/\s+/g, ' ')));
+    box.innerHTML = `<div class="card" style="border-color:var(--c-warn,#d97706)">
+      <h3>🔗 ${dupes.length} doublon(s) détecté(s)</h3>
+      <p style="font-size:12.5px;color:var(--muted)">Ces écoles ont une fiche 🆕 pré-enregistrée <b>et</b> une fiche réelle (installée).
+      La fiche réelle fait foi ; la fiche 🆕 peut être retirée sans risque (aucune donnée d'école concernée).</p>
+      ${dupes.map((r) => `<div style="display:flex;align-items:center;gap:8px;padding:6px 0;flex-wrap:wrap">
+        <b style="flex:1;min-width:160px">${U.esc(r.school_name || 'École')}</b>
+        <span class="badge muted">🆕 ${U.esc(r.instance_id)}</span>
+        <button class="btn small secondary" data-dedup="${r.instance_id}">🧹 Retirer le doublon</button>
+      </div>`).join('')}
+    </div>`;
+    box.querySelectorAll('[data-dedup]').forEach((b) => {
+      b.onclick = async () => {
+        try {
+          await action(b.dataset.dedup, 'delete');
+          U.toast('Doublon retiré — la fiche réelle de l\'école est conservée', 'success');
+          loadList(view);
+        } catch (e) { U.toast(e.message, 'error'); }
+      };
+    });
   }
 
   function tableFilter(r) {
@@ -609,7 +648,8 @@
   function applyTableFilters(view) {
     const tbody = view.querySelector('#super-tbody');
     if (!tbody || !tbody._rows) return;
-    const rows = sortRows(tbody._rows.filter(tableFilter));
+    const hidden = duplicateNames(tbody._rows);
+    const rows = sortRows(tbody._rows.filter((r) => !(Number(r.preregistered) === 1 && hidden.has(String(r.school_name || '').trim().toLowerCase().replace(/\s+/g, ' ')))).filter(tableFilter));
     tbody.innerHTML = rows.map(rowHTML).join('');
     bindRowActions(view, tbody);
     renderBulkBar(view);
@@ -715,7 +755,8 @@
       if (!res.ok || !out.ok) throw new Error(out.error || 'Erreur HTTP ' + res.status);
       const rows = out.instances || [];
       lastData = { rows, history: out.history || [], actions: out.actions || [], release: out.release || {} };
-      renderKpis(view, rows);
+      renderDuplicates(view, rows);
+      renderKpis(view, rows.filter((r) => Number(r.preregistered) !== 1), rows);
       renderGrowth(view, lastData.history);
       renderHealth(view, rows);
       renderAlerts(view, rows);
@@ -755,6 +796,7 @@
       };
       const tbody = view.querySelector('#super-tbody');
       tbody._rows = rows;
+      selected.clear();
       applyTableFilters(view);
     } catch (e) {
       if (!silent) list.innerHTML = `<div class="card"><p style="color:var(--danger)">Console : ${U.esc(e.message)}</p></div>`;

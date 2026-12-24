@@ -197,6 +197,12 @@ Page cachée `#/seed` (tapez `kalanko.com/#/seed` dans la barre d'adresse, en é
 - **ID client Google** : le formulaire refuse désormais une valeur qui ne se termine pas par `.apps.googleusercontent.com` (évite les erreurs de collage, notamment de coller le fichier « client secret » complet).
 - **Rappel sécurité** : seul l'ID client Google est utilisé par l'application. Le fichier « client secret » téléchargé de la console Google ne doit jamais être collé dans l'application ni partagé ; il peut être supprimé après avoir copié l'ID client.
 
+### 🔗 Registre des écoles : fin des doublons (v70)
+- **Cause** : une école pré-enregistrée 🆕 (créée via l'assistant) dont l'installation réelle s'est faite **sans le lien du Kit** (ou avant) apparaissait deux fois dans le registre — la fiche 🆕 et la fiche réelle créée par l'appareil de l'école.
+- **Fusion automatique (serveur)** : au premier contact réel d'une école, sa fiche 🆕 jumelle (jamais connectée, version « pending ») est retirée du registre, avec trace dans l'historique. Aucune donnée d'école n'est touchée.
+- **Carte « 🔗 Doublons détectés » (Console)** : au-dessus des KPIs, la Console liste les paires fiche 🆕 + fiche réelle du même nom, avec un bouton « 🧹 Retirer le doublon » par paire. Les jumeaux 🆕 sont masqués du tableau pour éviter la confusion.
+- **Compteurs corrigés** : « Écoles installées », « En ligne », recettes et élèves n comptent plus les fiches 🆕 non installées (elles ont leur propre carte « En attente d'installation »). Santé et alertes ignorent aussi les écoles jamais connectées.
+
 ### 🛰️ Console Super : pré-enregistrement, détail par école, déploiement (v69)
 - **Assistant de création d'école (wizard 4 étapes)** : dans le Portail Super Admin (`#/admin`) et la Console Super (`#/super`, bouton « ➕ Nouvelle école ») — ① École (nom, région du Mali, type, année) → ② Google (passé si déjà configuré) → ③ Directeur (nom, email Google, téléphone) → ④ **Kit d'installation imprimable** (lien `kalanko.com/?inst=…`, email de connexion, instructions en 3 lignes).
 - **Pré-enregistrement serveur** : l'école créée apparaît **immédiatement** dans la Console Super avec le badge 🆕, avant même sa première installation (version « pending », aucune donnée locale). Au premier contact de l'école réelle (même identifiant d'installation), le badge bascule automatiquement vers 🟢/⚪.
