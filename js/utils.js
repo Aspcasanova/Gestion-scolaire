@@ -386,13 +386,42 @@
     if (sched.length && overdue > 0) {
       lines += `⚠️ Dont ${fcfa(overdue)} en retard sur une échéance déjà dépassée\n`;
     }
-    const msg = `🎓 *${d.settings.schoolName}*\n\n` +
+    const defaultMsg = `🎓 *${d.settings.schoolName}*\n\n` +
       `Bonjour ${st.guardianName || 'Cher parent'},\n\n` +
       `Sauf erreur de notre part, la scolarité de *${studentName(st)}* (classe ${cls ? cls.name : '—'}) présente un solde impayé à ce jour.\n\n` +
       `🧾 Dû à ce jour : ${fcfa(due)}\n✅ Déjà payé : ${fcfa(paid)}\n⚠️ Reste à payer : *${fcfa(balance)}*\n` +
       lines +
       `\nNous vous prions de bien vouloir procéder au règlement. Merci de votre confiance !`;
-    return { balance, due, paid, phone: st.phone || '', msg };
+    const tpl = (d.settings || {}).reminderTemplate;
+    let msg = defaultMsg;
+    if (tpl && String(tpl).trim()) {
+      msg = String(tpl)
+        .replace(/{ecole}/g, d.settings.schoolName || '')
+        .replace(/{tuteur}/g, st.guardianName || 'Cher parent')
+        .replace(/{eleve}/g, studentName(st))
+        .replace(/{classe}/g, cls ? cls.name : '—')
+        .replace(/{due}/g, fcfa(due))
+        .replace(/{paye}/g, fcfa(paid))
+        .replace(/{reste}/g, fcfa(balance))
+        .replace(/{echeance}/g, nt ? `${nt.name || 'Tranche'} — ${fcfa(nt.amount)} avant le ${fmtDate(nt.dueDate)}` : '—')
+        .replace(/{retard}/g, overdue > 0 ? fcfa(overdue) : '0 FCFA');
+    }
+    return { balance, due, paid, phone: st.phone || '', msg, defaultMsg };
+  }
+
+  function logReminder(studentId, balance) {
+    const d = DB.load();
+    const st = studentById(studentId);
+    if (!d.reminders) d.reminders = [];
+    let by = '';
+    try { by = (window.App && App.currentUser() || {}).name || ''; } catch (e) { by = ''; }
+    d.reminders.unshift({ at: new Date().toISOString(), studentId, name: st ? studentName(st) : '—', balance: Number(balance) || 0, by });
+    if (d.reminders.length > 200) d.reminders.length = 200;
+    DB.save();
+  }
+
+  function reminderHistory() {
+    return (DB.load().reminders || []);
   }
 
   function openWhatsApp(phone, msg) {
@@ -809,7 +838,7 @@
     conductFor, termPeriod, receiptsTotal, salariesTotal, expensesTotal, treasuryBalance,
     staffById, allStaff, allowedClasses, parseCSV, pickField, parseDateFR, imageDataUrl, logoHTML,
     debounce, patch, virtualList,
-    normKey, csvEscape, downloadFile, paymentReminder, openWhatsApp, guardWrite, audit,
+    normKey, csvEscape, downloadFile, paymentReminder, openWhatsApp, logReminder, reminderHistory, guardWrite, audit,
     scheduleOfClass, aidForStudent, aidLabel, dueForStudent, nextTranche, overdueForStudent, paymentStatus, lateDays, aidRate, fullDueBase
   };
 })();

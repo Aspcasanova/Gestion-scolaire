@@ -209,6 +209,7 @@
           <div class="actions">
             ${debtors.length ? `<button class="btn secondary" id="btn-export-unpaid">⬇️ CSV</button>
             <button class="btn" id="btn-remind-all">📤 Relance groupée WhatsApp</button>` : ''}
+            ${(d.reminders || []).length ? `<button class="btn secondary" id="btn-remind-history">🕘 Historique des relances (${d.reminders.length})</button>` : ''}
           </div>
         </div>
         ${debtors.length ? `
@@ -285,12 +286,16 @@
             U.toast('Aucun numéro de téléphone tuteur pour cet élève', 'error');
             return;
           }
+          U.logReminder(b.dataset.remind, rem.balance);
           U.toast('Relance WhatsApp préparée — appuyez sur Envoyer', 'success');
         };
       });
 
       const remindAll = view.querySelector('#btn-remind-all');
       if (remindAll) remindAll.onclick = () => remindAllModal();
+
+      const remindHist = view.querySelector('#btn-remind-history');
+      if (remindHist) remindHist.onclick = () => remindHistoryModal();
 
       const expUnpaid = view.querySelector('#btn-export-unpaid');
       if (expUnpaid) expUnpaid.onclick = () => {
@@ -362,19 +367,23 @@
     /* Relance groupée : une fenêtre WhatsApp par famille, à envoyer une par une */
     function remindAllModal() {
       const d = DB.load();
-      const debtors = d.students.filter((s) => s.status !== 'radié' && s.status !== 'diplômé')
+      const allDebtors = d.students.filter((s) => s.status !== 'radié' && s.status !== 'diplômé')
         .map((s) => ({ s, balance: U.dueForStudent(s) - U.paidForStudent(s.id) }))
         .filter((r) => r.balance > 0)
         .sort((a, b) => b.balance - a.balance);
       const box = U.el(`<div>
         <p style="font-size:13px;color:var(--muted);margin-bottom:12px">
-          ${debtors.length} famille(s) à relancer. Ouvrez et envoyez chaque message,
+          ${allDebtors.length} famille(s) à relancer. Ouvrez et envoyez chaque message,
           puis passez au suivant — WhatsApp n'autorise pas l'envoi automatique en masse.
         </p>
+        <div class="field" style="margin-bottom:10px">
+          <label style="font-size:12.5px;font-weight:600">Filtrer par classe</label>
+          <select id="remind-class"><option value="">Toutes les classes</option>${U.selectOptions(d.classes, 'id', (c) => c.name, '')}</select>
+        </div>
         <div class="table-wrap" style="box-shadow:none"><table>
           <thead><tr><th>Élève</th><th>Classe</th><th>Solde</th><th></th></tr></thead>
           <tbody>
-            ${debtors.map((r) => `<tr data-row="${r.s.id}">
+            ${allDebtors.map((r) => `<tr data-row="${r.s.id}" data-class="${r.s.classId || ''}">
               <td><b>${U.esc(U.studentName(r.s))}</b></td>
               <td>${U.esc((U.classById(r.s.classId) || {}).name || '—')}</td>
               <td><span class="badge danger">${U.fcfa(r.balance)}</span></td>
@@ -384,13 +393,43 @@
             </tr>`).join('')}
           </tbody>
         </table></div>
-        <div class="form-actions"><button class="btn secondary" data-close>Fermer</button></div>
+        <div class="form-actions">
+          <button class="btn secondary" id="btn-remind-copy">📋 Copier tous les messages</button>
+          <button class="btn secondary" data-close>Fermer</button>
+        </div>
       </div>`);
       box.querySelector('[data-close]').onclick = U.closeModal;
+      box.querySelector('#remind-class').onchange = (e) => {
+        const v = e.target.value;
+        box.querySelectorAll('tr[data-row]').forEach((tr) => {
+          tr.style.display = (!v || tr.dataset.class === v) ? '' : 'none';
+        });
+      };
+      const copyAll = box.querySelector('#btn-remind-copy');
+      if (copyAll) copyAll.onclick = () => {
+        const visible = allDebtors.filter((r) => r.s.phone);
+        if (!visible.length) { U.toast('Aucun message à copier', 'error'); return; }
+        const txt = visible.map((r) => U.paymentReminder(r.s.id).msg).join('\n\n──────────\n\n');
+        const done = () => U.toast(`${visible.length} message(s) copié(s) — collez-les dans WhatsApp`, 'success');
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(txt).then(done).catch(() => fallbackCopy(txt, done));
+        } else fallbackCopy(txt, done);
+      };
+      function fallbackCopy(txt, done) {
+        const ta = document.createElement('textarea');
+        ta.value = txt;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand('copy'); done(); } catch (e) { U.toast('Copie impossible sur cet appareil', 'error'); }
+        document.body.removeChild(ta);
+      }
       box.querySelectorAll('[data-send]').forEach((b) => {
         b.onclick = () => {
           const rem = U.paymentReminder(b.dataset.send);
           if (!rem || !U.openWhatsApp(rem.phone, rem.msg)) return;
+          U.logReminder(b.dataset.send, rem.balance);
           b.textContent = '✅ Préparé';
           b.disabled = true;
           const row = box.querySelector(`tr[data-row="${b.dataset.send}"]`);
@@ -398,6 +437,32 @@
         };
       });
       U.openModal('Relance groupée WhatsApp', box);
+    }
+
+    function remindHistoryModal() {
+      const hist = U.reminderHistory();
+      const weekAgo = Date.now() - 7 * 86400000;
+      const weekCount = hist.filter((r) => new Date(r.at).getTime() >= weekAgo).length;
+      const box = U.el(`<div>
+        <p style="font-size:13px;color:var(--muted);margin-bottom:12px">
+          ${hist.length} relance(s) enregistrée(s) sur cet appareil — dont <b>${weekCount} cette semaine</b>.
+          Une relance est comptée quand vous cliquez sur « Envoyer » ou « Relance » (les 200 dernières sont conservées).
+        </p>
+        ${hist.length ? `<div class="table-wrap" style="box-shadow:none"><table>
+          <thead><tr><th>Date</th><th>Élève</th><th>Reste à payer</th><th>Envoyé par</th></tr></thead>
+          <tbody>
+            ${hist.slice(0, 50).map((r) => `<tr>
+              <td style="white-space:nowrap">${new Date(r.at).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</td>
+              <td><b>${U.esc(r.name)}</b></td>
+              <td><span class="badge danger">${U.fcfa(r.balance)}</span></td>
+              <td>${U.esc(r.by || '—')}</td>
+            </tr>`).join('')}
+          </tbody>
+        </table></div>` : '<div class="card empty"><div class="ico">📭</div><p>Aucune relance envoyée pour le moment.</p></div>'}
+        <div class="form-actions"><button class="btn secondary" data-close>Fermer</button></div>
+      </div>`);
+      box.querySelector('[data-close]').onclick = U.closeModal;
+      U.openModal('Historique des relances WhatsApp', box);
     }
 
     render();

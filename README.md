@@ -197,6 +197,12 @@ Page cachée `#/seed` (tapez `kalanko.com/#/seed` dans la barre d'adresse, en é
 - **ID client Google** : le formulaire refuse désormais une valeur qui ne se termine pas par `.apps.googleusercontent.com` (évite les erreurs de collage, notamment de coller le fichier « client secret » complet).
 - **Rappel sécurité** : seul l'ID client Google est utilisé par l'application. Le fichier « client secret » téléchargé de la console Google ne doit jamais être collé dans l'application ni partagé ; il peut être supprimé après avoir copié l'ID client.
 
+### 📲 Relances WhatsApp : message personnalisable + historique (v71)
+- **Message personnalisable** : Paramètres → « 📲 Relance WhatsApp des parents » — rédigez votre propre message avec les variables `{ecole}`, `{tuteur}`, `{eleve}`, `{classe}`, `{due}`, `{paye}`, `{reste}`, `{echeance}`, `{retard}` (cliquables pour insertion). Vide = message par défaut de Kalanko, inchangé.
+- **Historique des relances** : chaque relance envoyée (individuelle ou groupée) est journalisée sur l'appareil (200 dernières) — date, élève, reste à payer, envoyé par qui. Bouton « 🕘 Historique des relances » dans Paiements → Suivi des impayés, avec le compteur « cette semaine ».
+- **Relance groupée enrichie** : filtre par classe dans la fenêtre de relance groupée, et bouton « 📋 Copier tous les messages » pour coller tous les messages d'un coup (utile sur les appareils où l'ouverture de WhatsApp est lente).
+- **Rappel** : WhatsApp n'autorise pas l'envoi automatique en masse ; chaque message est préparé et envoyé un par un depuis votre téléphone.
+
 ### 🔗 Registre des écoles : fin des doublons (v70)
 - **Cause** : une école pré-enregistrée 🆕 (créée via l'assistant) dont l'installation réelle s'est faite **sans le lien du Kit** (ou avant) apparaissait deux fois dans le registre — la fiche 🆕 et la fiche réelle créée par l'appareil de l'école.
 - **Fusion automatique (serveur)** : au premier contact réel d'une école, sa fiche 🆕 jumelle (jamais connectée, version « pending ») est retirée du registre, avec trace dans l'historique. Aucune donnée d'école n'est touchée.

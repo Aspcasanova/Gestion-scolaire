@@ -38,6 +38,23 @@
         </div>
 
         <div class="card">
+          <h3>📲 Relance WhatsApp des parents</h3>
+          <p style="font-size:13px;color:var(--muted);margin-bottom:10px">
+            Personnalisez le message envoyé aux tuteurs lors des relances d'impayés.
+            Laissez vide pour utiliser le message par défaut de Kalanko.
+          </p>
+          <div style="font-size:12.5px;color:var(--muted);margin-bottom:8px">
+            Variables disponibles (cliquez pour insérer) :
+            ${['{ecole}', '{tuteur}', '{eleve}', '{classe}', '{due}', '{paye}', '{reste}', '{echeance}', '{retard}'].map((v) => `<button class="btn small secondary" type="button" data-tplvar="${v}" style="margin:2px">${v}</button>`).join('')}
+          </div>
+          <textarea id="tpl-reminder" rows="6" style="width:100%;font-family:inherit;font-size:13.5px;padding:10px;border:1px solid var(--border);border-radius:10px;background:var(--bg);color:var(--text)" placeholder="Ex : Bonjour {tuteur}, la scolarité de {eleve} (classe {classe}) présente un reste à payer de {reste}. Merci de régulariser. — {ecole}">${U.esc((db.settings || {}).reminderTemplate || '')}</textarea>
+          <div class="form-actions">
+            <button class="btn" id="btn-tpl-save" type="button">💾 Enregistrer le message</button>
+            <button class="btn secondary" id="btn-tpl-reset" type="button">↺ Revenir au message par défaut</button>
+          </div>
+        </div>
+
+        <div class="card">
           <h3>🔒 Sécurité</h3>
           <p style="font-size:12.5px;color:var(--muted);margin-bottom:12px">
             Protégez les données de l'école sur cet appareil : fermeture automatique de la session,
@@ -209,6 +226,29 @@
         App.renderApp();
         App.navigate('parametres');
       });
+
+      view.querySelectorAll('[data-tplvar]').forEach((b) => {
+        b.onclick = () => {
+          const ta = view.querySelector('#tpl-reminder');
+          const pos = ta.selectionStart || ta.value.length;
+          ta.value = ta.value.slice(0, pos) + b.dataset.tplvar + ta.value.slice(ta.selectionEnd || pos);
+          ta.focus();
+          ta.selectionStart = ta.selectionEnd = pos + b.dataset.tplvar.length;
+        };
+      });
+      view.querySelector('#btn-tpl-save').onclick = () => {
+        const val = view.querySelector('#tpl-reminder').value.trim();
+        db.settings.reminderTemplate = val;
+        DB.save();
+        U.toast(val ? 'Message de relance personnalisé enregistré' : 'Message par défaut de Kalanko restauré', 'success');
+        U.audit('Modification', 'Message de relance WhatsApp mis à jour');
+      };
+      view.querySelector('#btn-tpl-reset').onclick = () => {
+        view.querySelector('#tpl-reminder').value = '';
+        db.settings.reminderTemplate = '';
+        DB.save();
+        U.toast('Message par défaut de Kalanko restauré', 'success');
+      };
 
       view.querySelector('#form-periods').addEventListener('submit', (e) => {
         e.preventDefault();
