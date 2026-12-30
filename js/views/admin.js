@@ -60,16 +60,17 @@
   function setupCard(view) {
     const cfg = config();
     view.innerHTML = `
-      <div class="login-screen" style="min-height:80vh">
-        <div class="login-card" style="max-width:560px">
-          <div class="logo">🛡️</div>
+      <div class="portal-login" style="min-height:80vh">
+        <div class="portal-login-card ${!(U.Google.clientId() || cfg.clientId) ? 'portal-login-card-wide' : ''}">
+          <div class="portal-badge">🛡️</div>
+          <p class="portal-eyebrow">Administration</p>
           <h1>Portail Super Admin</h1>
           <p class="sub">Création et supervision des établissements du groupe</p>
           ${(U.Google.clientId() || cfg.clientId) ? `
             <p style="margin:10px 0">Connectez-vous avec votre compte Google autorisé :</p>
             <div id="gsi-mount" style="display:flex;justify-content:center;margin:14px 0"></div>
           ` : `
-            <div class="card" style="text-align:left;margin-top:10px">
+            <div class="card admin-config-card" style="text-align:left;margin-top:10px">
               <h3 style="margin-top:0">⚙️ Configuration (une seule fois)</h3>
               <ol style="font-size:13px;line-height:1.7;padding-left:18px">
                 <li>Ouvrez <a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener">console.cloud.google.com → Identifiants</a></li>

@@ -91,15 +91,16 @@
 
   function loginCard(view) {
     view.innerHTML = `
-      <div class="login-screen" style="min-height:80vh">
-        <div class="login-card" style="max-width:520px">
-          <div class="logo">🛰️</div>
+      <div class="portal-login" style="min-height:80vh">
+        <div class="portal-login-card">
+          <div class="portal-badge">🛰️</div>
+          <p class="portal-eyebrow">Accès plateforme</p>
           <h1>Console Super-utilisateur</h1>
           <p class="sub">Monitoring plateforme — écoles, abonnements, maintenance</p>
-          <form id="super-login">
+          <form id="super-login" class="portal-form">
             <div class="field" style="margin-bottom:12px">
               <label>Clé d'administration</label>
-              <div style="display:flex;gap:6px">
+              <div class="portal-key-row">
                 <input name="key" id="super-key-input" type="password" required placeholder="valeur de ADMIN_KEY" style="width:100%">
                 <button class="btn secondary" id="super-key-eye" type="button" aria-label="Afficher ou masquer la clé" style="padding:8px 10px">👁️</button>
               </div>
@@ -117,6 +118,8 @@
     if (eye) eye.onclick = () => {
       const inp = view.querySelector('#super-key-input');
       inp.type = inp.type === 'password' ? 'text' : 'password';
+      eye.setAttribute('aria-pressed', inp.type === 'text' ? 'true' : 'false');
+      eye.textContent = inp.type === 'text' ? '🙈' : '👁️';
     };
     view.querySelector('#super-login').addEventListener('submit', async (e) => {
       e.preventDefault();

@@ -21,6 +21,12 @@ Application de gestion scolaire d'école privée
 - Thème clair/sombre disponible depuis l’en-tête, avec préférence mémorisée.
 - Mise en page mobile améliorée : indicateurs en deux colonnes, sélecteur d’établissement compact et navigation adaptée.
 
+## Version v76
+
+- Nouvel habillage complet des écrans Super-utilisateur et Super Admin.
+- Formulaire de clé de console plus lisible, avec bouton afficher/masquer et fond dédié.
+- Formulaire de configuration Google harmonisé avec le reste du portail.
+
 ## Déploiement — Cloudflare Pages
 
 Le dépôt est un site statique prêt à l'emploi (aucun build). Le fichier `_headers` configure le cache de la PWA.
