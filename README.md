@@ -15,6 +15,12 @@ Application de gestion scolaire d'école privée
 - Avertissement renforcé en cas d’échec du chiffrement ou de saturation du stockage local.
 - En-têtes de sécurité appliqués à toutes les ressources du site.
 
+## Version v75
+
+- Interface application modernisée : barre supérieure, navigation latérale, cartes et tableaux mieux hiérarchisés.
+- Thème clair/sombre disponible depuis l’en-tête, avec préférence mémorisée.
+- Mise en page mobile améliorée : indicateurs en deux colonnes, sélecteur d’établissement compact et navigation adaptée.
+
 ## Déploiement — Cloudflare Pages
 
 Le dépôt est un site statique prêt à l'emploi (aucun build). Le fichier `_headers` configure le cache de la PWA.

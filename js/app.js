@@ -44,6 +44,20 @@
     enseignant: 'Enseignant', surveillant: 'Surveillant'
   };
 
+  function preferredTheme() {
+    try {
+      const saved = localStorage.getItem('gs_theme');
+      if (saved === 'dark' || saved === 'light') return saved;
+    } catch (e) { /* stockage indisponible */ }
+    return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  }
+
+  function applyTheme(theme) {
+    document.documentElement.setAttribute('data-theme', theme);
+  }
+
+  applyTheme(preferredTheme());
+
   function currentUser() {
     const sess = DB.getSession();
     if (!sess) return null;
@@ -523,7 +537,8 @@
         ${switcher}
         ${notifsBtnHTML(user)}
         <span class="user-chip">${user.photo ? `<img src="${user.photo}" alt="" style="height:24px;width:24px;border-radius:50%;object-fit:cover;vertical-align:-6px;margin-right:4px">` : ''}${U.esc(user.name)} · ${ROLE_LABELS[user.role] || user.role}</span>
-        <button class="icon-btn" id="btn-logout" title="Déconnexion">⏻</button>
+        <button class="icon-btn" id="btn-theme" type="button" title="Changer le thème" aria-label="Changer le thème">◐</button>
+        <button class="icon-btn" id="btn-logout" type="button" title="Déconnexion" aria-label="Déconnexion">⏻</button>
       </header>
       ${(user.role === 'promoteur' || user.role === 'directeur') ? subBannerHTML(DB.subscription(user.activeSchoolId)) : ''}
       <div class="app-shell">
@@ -540,6 +555,18 @@
     wrap.querySelector('#btn-logout').addEventListener('click', () => {
       U.confirmDialog('Voulez-vous vous déconnecter ?', logout);
     });
+    const themeBtn = wrap.querySelector('#btn-theme');
+    if (themeBtn) {
+      themeBtn.textContent = document.documentElement.getAttribute('data-theme') === 'dark' ? '☀️' : '🌙';
+      themeBtn.title = document.documentElement.getAttribute('data-theme') === 'dark' ? 'Passer en thème clair' : 'Passer en thème sombre';
+      themeBtn.addEventListener('click', () => {
+        const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+        applyTheme(next);
+        try { localStorage.setItem('gs_theme', next); } catch (e) { /* stockage indisponible */ }
+        themeBtn.textContent = next === 'dark' ? '☀️' : '🌙';
+        themeBtn.title = next === 'dark' ? 'Passer en thème clair' : 'Passer en thème sombre';
+      });
+    }
     const notifBtn = wrap.querySelector('#btn-notifs');
     if (notifBtn) notifBtn.addEventListener('click', openNotifsModal);
     const subBtn = wrap.querySelector('#btn-sub-manage');
