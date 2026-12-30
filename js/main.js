@@ -4,11 +4,42 @@
 
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
-      navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch((err) => {
+      navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((registration) => {
+        registration.addEventListener('updatefound', () => {
+          const worker = registration.installing;
+          if (!worker) return;
+          worker.addEventListener('statechange', () => {
+            if (worker.state === 'installed' && navigator.serviceWorker.controller) {
+              if (document.getElementById('gs-pwa-update')) return;
+              const banner = document.createElement('div');
+              banner.id = 'gs-pwa-update';
+              banner.setAttribute('role', 'status');
+              banner.className = 'pwa-update-banner';
+              banner.innerHTML = '<span>Une nouvelle version est prête.</span>';
+              const button = document.createElement('button');
+              button.type = 'button';
+              button.textContent = 'Mettre à jour';
+              button.onclick = () => worker.postMessage({ type: 'SKIP_WAITING' });
+              banner.appendChild(button);
+              document.body.appendChild(banner);
+            }
+          });
+        });
+      }).catch((err) => {
         console.warn('Service worker non enregistré :', err);
+      });
+      let refreshing = false;
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (refreshing) return;
+        refreshing = true;
+        location.reload();
       });
     });
   }
+
+  window.addEventListener('gs-storage-error', (event) => {
+    if (window.U && U.toast) U.toast(event.detail && event.detail.message ? event.detail.message : 'Impossible d’enregistrer les données.', 'error');
+  });
 
   function start() {
     const hash = location.hash.replace(/^#\/?/, '');

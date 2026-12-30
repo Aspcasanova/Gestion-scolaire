@@ -19,6 +19,20 @@
 }
 
 @layer base {
+  .skip-link {
+    position: fixed;
+    left: 12px;
+    top: -48px;
+    z-index: 10001;
+    padding: 10px 14px;
+    border-radius: var(--r-sm);
+    background: #fff;
+    color: var(--c-navy);
+    box-shadow: var(--sh-md);
+    font-weight: 700;
+  }
+  .skip-link:focus { top: 12px; }
+
   html {
     scroll-behavior: smooth;
     font-family: var(--font-ui);

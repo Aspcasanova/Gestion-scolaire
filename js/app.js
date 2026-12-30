@@ -499,14 +499,14 @@
       if (!items.length) return '';
       return `<div class="nav-group-label">${g.label}</div>` +
         items.map((key) =>
-          `<button class="nav-item" data-route="${key}"><span class="ico">${ROUTES[key].ico}</span>${ROUTES[key].title}</button>`
+          `<button class="nav-item" data-route="${key}" type="button"><span class="ico" aria-hidden="true">${ROUTES[key].ico}</span>${ROUTES[key].title}</button>`
         ).join('');
     }).join('');
 
     const mobileNav = MOBILE_NAV
       .filter((k) => ROUTES[k] && ROUTES[k].roles.includes(user.role))
       .map((key) =>
-        `<button data-route="${key}"><span class="ico">${ROUTES[key].ico}</span>${ROUTES[key].title.split(' ')[0]}</button>`
+        `<button data-route="${key}" type="button"><span class="ico" aria-hidden="true">${ROUTES[key].ico}</span>${ROUTES[key].title.split(' ')[0]}</button>`
       ).join('');
 
     const switcher = allowed.length > 1
@@ -527,14 +527,14 @@
       </header>
       ${(user.role === 'promoteur' || user.role === 'directeur') ? subBannerHTML(DB.subscription(user.activeSchoolId)) : ''}
       <div class="app-shell">
-        <nav class="sidebar">
+        <nav class="sidebar" aria-label="Navigation principale">
           <div class="school-badge">📅 Année scolaire ${U.esc(d.settings.year)}</div>
           ${user.role === 'promoteur' ? '<div class="school-badge" style="margin-top:-6px">🌐 Portail promoteur</div>' : ''}
           ${navItems}
         </nav>
         <main class="main" id="view"></main>
       </div>
-      <nav class="bottom-nav">${mobileNav}</nav>
+      <nav class="bottom-nav" aria-label="Navigation mobile">${mobileNav}</nav>
       <div id="pwa-slot"></div>`;
 
     wrap.querySelector('#btn-logout').addEventListener('click', () => {
@@ -595,12 +595,17 @@
     }
     setActiveNav(key);
     view.innerHTML = '';
+    view.setAttribute('tabindex', '-1');
+    view.setAttribute('aria-busy', 'true');
     view.classList.remove('page-enter');
     void view.offsetWidth;
     view.classList.add('page-enter');
     try {
       r.render()(view, params);
+      view.removeAttribute('aria-busy');
+      view.focus({ preventScroll: true });
     } catch (err) {
+      view.removeAttribute('aria-busy');
       console.error('Erreur vue ' + key, err);
       try { DB.audit('Erreur', `Vue « ${key} » : ${err && err.message ? err.message : 'erreur inconnue'}`); } catch (e) { /* noop */ }
       view.innerHTML = `<div class="card empty"><div class="ico">⚠️</div><h3>Une erreur est survenue, rechargez</h3><p>La page « ${U.esc(r.title)} » n'a pas pu s'afficher. Rechargez l'application (F5) ; vos données sont sauvegardées.</p><div class="form-actions" style="justify-content:center"><button class="btn" onclick="location.reload()">🔄 Recharger</button></div></div>`;
@@ -611,6 +616,8 @@
   function setActiveNav(key) {
     document.querySelectorAll('[data-route]').forEach((b) => {
       b.classList.toggle('active', b.dataset.route === key);
+      if (b.dataset.route === key) b.setAttribute('aria-current', 'page');
+      else b.removeAttribute('aria-current');
     });
   }
 

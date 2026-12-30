@@ -60,7 +60,14 @@
       scheduleEncFlush();
       return;
     }
-    try { localStorage.setItem(key, val); } catch (e) { console.error(e); }
+    try { localStorage.setItem(key, val); } catch (e) {
+      console.error(e);
+      if (typeof window !== 'undefined' && window.dispatchEvent) {
+        window.dispatchEvent(new CustomEvent('gs-storage-error', {
+          detail: { message: 'Votre stockage local est plein ou indisponible. Exportez une sauvegarde avant de continuer.' }
+        }));
+      }
+    }
   }
   function storeDel(key) {
     if (encOn()) {

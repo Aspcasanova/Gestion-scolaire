@@ -1,6 +1,6 @@
-const CACHE_NAME = "kalanko-v72";
-const SHELL_CACHE = "kalanko-shell-v72";
-const IMG_CACHE = "kalanko-img-v72";
+const CACHE_NAME = "kalanko-v73";
+const SHELL_CACHE = "kalanko-shell-v73";
+const IMG_CACHE = "kalanko-img-v73";
 const KEEP_CACHES = [CACHE_NAME, SHELL_CACHE, IMG_CACHE];
 const ASSETS = [
   './',
@@ -59,6 +59,10 @@ self.addEventListener('activate', (event) => {
       Promise.all(keys.filter((k) => !KEEP_CACHES.includes(k)).map((k) => caches.delete(k)))
     ).then(() => self.clients.claim())
   );
+});
+
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') self.skipWaiting();
 });
 
 self.addEventListener('fetch', (event) => {

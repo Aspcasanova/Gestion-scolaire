@@ -119,6 +119,32 @@
   box-shadow: var(--sh-lg);
   border-radius: var(--r-md);
 }
+
+.pwa-update-banner {
+  position: fixed;
+  left: 50%;
+  bottom: 18px;
+  z-index: 10000;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  transform: translateX(-50%);
+  max-width: calc(100vw - 24px);
+  padding: 10px 12px 10px 16px;
+  border-radius: var(--r-md);
+  background: var(--c-navy);
+  color: #fff;
+  box-shadow: var(--sh-lg);
+  font-weight: 700;
+}
+.pwa-update-banner button {
+  flex: none;
+  padding: 7px 12px;
+  border-radius: var(--r-full);
+  background: var(--c-accent-2);
+  color: var(--c-navy);
+  font-weight: 800;
+}
 @keyframes k-toast-in {
   from { opacity: 0; transform: translateX(24px); }
   to { opacity: 1; transform: none; }

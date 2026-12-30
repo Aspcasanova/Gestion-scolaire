@@ -1,6 +1,13 @@
 # Gestion-scolaire
 Application de gestion scolaire d'école privée
 
+## Version v73
+
+- Mise à jour PWA visible avec activation contrôlée.
+- Avertissement immédiat si le stockage local devient saturé.
+- Navigation améliorée au clavier : lien d’accès rapide, focus sur la vue active et repérage de la page courante.
+- En-têtes HTTP renforcés pour limiter le cliquage malencontreux et les types de fichiers inattendus.
+
 ## Déploiement — Cloudflare Pages
 
 Le dépôt est un site statique prêt à l'emploi (aucun build). Le fichier `_headers` configure le cache de la PWA.
