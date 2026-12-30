@@ -93,7 +93,14 @@
         const blob = await Sec.encryptText(key, val);
         localStorage.setItem('gs_enc_' + k, JSON.stringify(blob));
       }
-    } catch (e) { console.error('Chiffrement :', e); }
+    } catch (e) {
+      console.error('Chiffrement :', e);
+      if (typeof window !== 'undefined' && window.dispatchEvent) {
+        window.dispatchEvent(new CustomEvent('gs-storage-error', {
+          detail: { message: 'Les données chiffrées n’ont pas pu être enregistrées. Exportez une sauvegarde.' }
+        }));
+      }
+    }
   }
   /* Déverrouillage : déchiffre toutes les entrées en mémoire. */
   async function unlockStore(pass) {

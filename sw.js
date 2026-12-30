@@ -1,6 +1,6 @@
-const CACHE_NAME = "kalanko-v73";
-const SHELL_CACHE = "kalanko-shell-v73";
-const IMG_CACHE = "kalanko-img-v73";
+const CACHE_NAME = "kalanko-v74";
+const SHELL_CACHE = "kalanko-shell-v74";
+const IMG_CACHE = "kalanko-img-v74";
 const KEEP_CACHES = [CACHE_NAME, SHELL_CACHE, IMG_CACHE];
 const ASSETS = [
   './',

@@ -8,6 +8,13 @@ Application de gestion scolaire d'école privée
 - Navigation améliorée au clavier : lien d’accès rapide, focus sur la vue active et repérage de la page courante.
 - En-têtes HTTP renforcés pour limiter le cliquage malencontreux et les types de fichiers inattendus.
 
+## Version v74
+
+- Mise à jour PWA reconnue même lorsqu’une nouvelle version attend déjà avant le démarrage.
+- Correction du lien d’accès rapide au contenu pour éviter toute modification de la route applicative.
+- Avertissement renforcé en cas d’échec du chiffrement ou de saturation du stockage local.
+- En-têtes de sécurité appliqués à toutes les ressources du site.
+
 ## Déploiement — Cloudflare Pages
 
 Le dépôt est un site statique prêt à l'emploi (aucun build). Le fichier `_headers` configure le cache de la PWA.

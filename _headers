@@ -4,7 +4,6 @@
   Cache-Control: no-cache
 /manifest.json
   Cache-Control: no-cache
-
 /*
   X-Content-Type-Options: nosniff
   X-Frame-Options: SAMEORIGIN
